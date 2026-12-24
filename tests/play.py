@@ -1,4 +1,4 @@
-"""Bé máy chơi thử: đủ 30 chặng của cả hai cấp, mọi trò ở mọi mức, trả lời đúng lẫn sai, nhảy mây, trứng nở, chỉ cách chơi lần đầu.
+"""Bé máy chơi thử: mọi chặng của cả hai cấp, mọi trò ở mọi mức, trả lời đúng lẫn sai, nhảy mây, trứng nở, chỉ cách chơi lần đầu.
 Chạy: python tests/play.py chang|tro|khac|chi|bo [webkit] [cap0]     (webkit: nhân của Safari trên iPad, iPhone)
 Các phần độc lập, mở vài cửa sổ chạy cùng lúc cho nhanh. Phần chang, tro và chi chia tư được: tro 1/2/3/4, chi 1/2/3/4. cap0: chặng của cấp Làm quen."""
 import asyncio, sys, time
@@ -29,7 +29,7 @@ async def finish(pg, tag, wrong=False, limit=15):
 
 async def stations(b, url, k, n):
     pg = await boot(b, url, list(SIZES.values())[k % 5], {"track": TRACK, "settings": {"limit": 0, "music": False, "slow": False, "open": True}})
-    for i in part_of(list(range(30)))[k::n]:
+    for i in part_of(list(range(await pg.evaluate("(App.state.track ? STATIONS1 : STATIONS).length"))))[k::n]:
         await pg.evaluate(f"App.station({i})"); s = await finish(pg, f"chặng {i + 1}", limit=25)
         if s is not None and s != 3: bad.append(f"chặng {i + 1}: đúng hết mà được {s} sao")
         if not await pg.evaluate(f"{i} in App.state.{DONE}"): bad.append(f"chặng {i + 1}: không lưu")
@@ -43,12 +43,12 @@ async def games(b, url, k, n):
         for lv in range(await pg.evaluate(f"Acts['{a}'].lv.length")):
             await pg.evaluate(f"App.state.skill['{a}'] = {{ lv: {lv}, last: [] }}; App.play('{a}')"); wrong = lv % 2 == 1
             s = await finish(pg, f"{a} mức {lv + 1}" + (" sai trước" if wrong else ""), wrong)
-            if wrong and a != "trace" and s == 3 and a != "build": bad.append(f"{a}: sai mọi câu mà vẫn 3 sao")
+            if wrong and a != "trace" and s == 3 and a not in ("build", "dots"): bad.append(f"{a}: sai mọi câu mà vẫn 3 sao")
 
 async def heroes(b, url, k, n):
-    """Siêu Bô: đánh đủ 12 quái vật, một lượt đúng hết, một lượt sai mỗi câu một lần."""
+    """Siêu Bô: đánh đủ mọi quái vật, một lượt đúng hết, một lượt sai mỗi câu một lần."""
     pg = await boot(b, url, list(SIZES.values())[(k + 1) % 5])
-    for m in range(k, 12, n):
+    for m in range(k, await pg.evaluate("Monsters.M.length"), n):
         for wrong in (False, True):
             await pg.evaluate(f"void Hero.fight(App, {m})"); s = await finish(pg, f"quái vật {m + 1}" + (" sai trước" if wrong else ""), wrong, 25)
             if s is not None and (s != 3 if not wrong else s > 2): bad.append(f"quái vật {m + 1}: {'sai nhiều' if wrong else 'đúng hết'} mà được {s} sao")

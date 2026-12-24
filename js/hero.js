@@ -4,7 +4,7 @@
 (function (root) {
   const { h, pic, wait, int, pick, range, shuffle, tap } = root.Core;
   const { talk, fx } = root.Sound;
-  const { num, near, sum, value, picture } = root.ActKit;
+  const { num, near, sum, value, picture, askOf } = root.ActKit;
   const { M, monster, mini, hero, city } = root.Monsters;
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const minus = "–", sign = t => h("i", {}, t);
@@ -24,13 +24,18 @@
     { w: [{ op: "+-", teen: true }], b: ["trio3", { op: "+-", teen: true }, "expr"], s: 19 },
     { w: [{ op: "+", max: 10, min: 7, carry: true }], b: ["trio2", { op: "+-", teen: true }, "fillr"], s: 19 },
     { w: [{ op: "+-", max: 10, min: 7, teen: true, mix: true, carry: true }], b: ["trio3", "expr", { op: "+-", teen: true }, "trio2"], s: 19 },
+    { w: [{ op: "+", two: 1 }], b: [{ op: "+", two: 1 }, "next"], s: 19 },
+    { w: [{ op: "+-", two: 1 }], b: [{ op: "-", two: 1 }, "next", "trio3"], s: 19 },
+    { w: [{ op: "+-", two: 2 }], b: [{ op: "+-", two: 2 }, "next", "expr"], s: 19 },
+    { w: [{ op: "+-", two: 3 }], b: [{ op: "+-", two: 3 }, "next", "trio3", { op: "+-", two: 2 }], s: 19 },
   ];
   const POWER = [{ at: 0, id: "star", name: "Tia sao" }, { at: 2, id: "bolt", name: "Tia sét" }, { at: 5, id: "fire", name: "Lửa mặt trời" }, { at: 8, id: "rainbow", name: "Cầu vồng" }];
   const count = st => Object.keys(st.monsters).length;
   const power = n => [...POWER].reverse().find(p => n >= p.at);
 
   function question(kind, opts) {
-    const some = (n, hi) => near(n, opts, 0, Math.max(hi, n > 10 ? 20 : 10));
+    const some = (n, hi) => n > 20 ? shuffle([n, ...shuffle([n - 10, n + 10, n - 1, n + 1].filter(v => v > 9 && v < 100)).slice(0, opts - 1)]) : near(n, opts, 0, Math.max(hi, n > 10 ? 20 : 10));
+    if (kind === "next") { const n = Math.random() < .4 ? 10 * int(2, 9) : int(21, 98); return { n, list: some(n, 99), board: [num(n - 1), num("?"), num(n + 1)], say: ["betweenq"], key: "next" + n }; }
     if (kind === "expr") {
       let l, r; do { l = sum(both(10)); r = sum(both(10)); } while (Math.abs(value(l) - value(r)) > 3 || l.join() === r.join());
       const x = value(l), y = value(r), side = s => h("span.half2", {}, num(s[0]), sign(s[1]), num(s[2]));
@@ -46,7 +51,7 @@
     }
     let s; do s = sum(kind); while (!s[2]); // 10 + 0 thì dễ quá
     const n = value(s);
-    return { n, list: some(n, 10), board: [num(s[0]), sign(s[1]), num(s[2])], say: [`${s[1] === "+" ? "addq" : "subq"}-${s[0]}-${s[2]}`], hint: s, key: s.join() };
+    return { n, list: some(n, 10), board: [num(s[0]), sign(s[1]), num(s[2])], say: askOf(s), hint: s, key: s.join() };
   }
   // Khiên: chọn hai quả cầu cộng lại bằng số trên khiên
   function shieldSum(top) {

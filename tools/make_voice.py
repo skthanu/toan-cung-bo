@@ -50,9 +50,9 @@ L = {
     "g-count": "Chạm vào từng con để đếm nhé.", "g-num": "Đếm xong thì chạm vào số đúng.", "g-feed": "Chạm vào đây để lấy cho Bô.", "g-done": "Đủ rồi thì bấm nút xanh nhé.", "g-trace": "Đặt ngón tay vào chấm đỏ, rồi đi theo nét chữ nhé.",
     "g-side": "Chạm vào bên bé chọn nhé.", "g-tap": "Chạm vào đây nhé.", "g-pop": "Chạm vào bong bóng để bong bóng nổ nhé.", "g-box": "Muốn xem lại thì chạm vào hộp nhé.", "g-pick": "Chạm vào ô bé chọn ở đây nhé.", "g-slot": "Chạm vào ô trống để thêm trứng nhé.", "g-go": "Bấm nút đỏ này để bắt đầu nhé.",
 }
-W = {n: num(n) for n in range(31)}
+W = {n: num(n) for n in range(100)}; W[100] = "một trăm"
 cap = lambda s: s[0].upper() + s[1:]
-for n in range(31): L[f"n{n}"] = cap(W[n]) + "."
+for n in range(101): L[f"n{n}"] = cap(W[n]) + "."
 for n in range(21): L[f"num{n}"] = f"Số {W[n]}."; L[f"pop{n}"] = f"Tìm bong bóng số {W[n]} nhé!"
 for n in range(11): L[f"trace{n}"] = f"Cùng viết số {W[n]} nào!"
 for n in range(1, 25): L[f"friends{n}"] = f"Trại có {W[n]} bạn!"
@@ -140,7 +140,7 @@ L.update({
 })
 
 # ----- Siêu Bô đánh quái vật -----
-MON = ["Nhầy Nhụa", "Mắt Bự", "Lông Xù", "Răng Cưa", "Ba Mắt", "Rô Bốt Rỉ", "Đá Tảng", "Mây Đen", "Cua Kẹp", "Lửa Hồng", "Bóng Đêm", "Vua Ăn Số"]
+MON = ["Nhầy Nhụa", "Mắt Bự", "Lông Xù", "Răng Cưa", "Ba Mắt", "Rô Bốt Rỉ", "Đá Tảng", "Mây Đen", "Cua Kẹp", "Lửa Hồng", "Bóng Đêm", "Vua Ăn Số", "Tích Tắc", "Nấm Lùn", "Xương Rồng Gai", "Rồng Nuốt Số"]
 for i, m in enumerate(MON): L[f"m{i}"] = f"Quái vật {m} xuất hiện!"
 for n in range(4, 20): L[f"shield{n}"] = f"Chọn hai số cộng lại bằng {W[n]} để phá khiên nhé!"
 L.update({
@@ -148,6 +148,36 @@ L.update({
     "wave": "Bé tính rồi chạm vào bạn mang số đúng để bắn nhé!", "hurry": "Ôi, chúng tới gần rồi!", "blocked": "Quái vật chặn được rồi! Bé tính lại nhé.", "boss": "Quái vật trùm tới rồi! Mỗi phép tính đúng là một cú đấm!", "g-orb": "Chạm vào quả cầu có số đúng nhé.",
     "g-shield": "Chạm hai quả cầu cộng lại bằng số trên khiên.", "shieldno": "Hai số đó cộng lại chưa bằng số trên khiên.", "super": "Siêu chiêu! Bấm thật nhanh mười lần nào!", "tamed": "Quái vật ngoan rồi! Các con số về nhà rồi!",
     "herowin": "Thành phố được cứu rồi! Siêu Bô và bé giỏi quá!", "pow-bolt": "Siêu Bô có sức mạnh mới, đó là tia sét!", "pow-fire": "Siêu Bô có sức mạnh mới, đó là lửa mặt trời!", "pow-rainbow": "Siêu Bô có sức mạnh mới, đó là cầu vồng!",
+})
+
+# ----- Bộ phiếu thứ hai: số đến 100, giờ, ngày, tiền, vị trí, nặng nhẹ, đếm hình -----
+WHERE = {"on": "trên bàn", "under": "dưới gầm bàn", "in": "trong hộp", "out": "ngoài hộp", "front": "phía trước ngôi nhà", "behind": "phía sau ngôi nhà", "left": "bên trái cái cây", "right": "bên phải cái cây"}
+for k, v in WHERE.items(): L[f"where-{k}"] = f"Bạn nào ở {v}?"; L[f"at-{k}"] = f"Ở {v}."
+TH = ["", "nhất", "hai", "ba", "tư", "năm", "sáu", "bảy"]
+for n in range(1, 8): L[f"rank{n}"] = f"Bạn nào đứng thứ {TH[n]}?"; L[f"rankis{n}"] = f"Bạn ấy đứng thứ {TH[n]}."
+for n in range(1, 6): L[f"floor{n}"] = f"Bạn nào ở tầng {W[n]}?"
+for k, v in {"triangle": "hình tam giác", "square": "hình vuông", "rect": "hình chữ nhật", "circle": "hình tròn"}.items(): L[f"fig-{k}"] = f"Trong tranh có mấy {v}?"
+for n in range(1, 13):
+    for h, t in (("", ""), ("h", " rưỡi")): L[f"clock{n}{h}"] = f"{cap(W[n])} giờ{t}."; L[f"clockfind{n}{h}"] = f"Đồng hồ nào chỉ {W[n]} giờ{t}?"
+DAY = ["thứ hai", "thứ ba", "thứ tư", "thứ năm", "thứ sáu", "thứ bảy", "chủ nhật"]
+for n in range(1, 90): L[f"plus{n}"] = f"cộng {W[n]} bằng mấy?"; L[f"minus{n}"] = f"trừ {W[n]} bằng mấy?"  # đọc sau số đầu: "Ba mươi lăm." "cộng hai mươi tư bằng mấy?"
+for i, d in enumerate(DAY): L[f"today{i}"] = f"Hôm nay là {d}."; L[f"day{i}"] = cap(d) + "!"
+for n in range(1, 21): L[f"pay{n}"] = f"Món này giá {W[n]} nghìn. Bé trả tiền nhé!"
+for a in (5, 10):
+    for b in range(1, a): L[f"change-{a}-{b}"] = f"Bé có {W[a]} nghìn, mua món này hết {W[b]} nghìn. Hỏi bé còn mấy nghìn?"
+for n in (5, 8, 10, 12, 15, 30, 40, 50, 60, 70): L[f"fishgt{n}"] = f"Bắt hết những con cá có số lớn hơn {W[n]} nhé!"; L[f"fishlt{n}"] = f"Bắt hết những con cá có số bé hơn {W[n]} nhé!"
+L.update({
+    "heavyask": "Bên nào nặng hơn?", "lightask": "Bên nào nhẹ hơn?", "heaviest": "Bạn nào nặng nhất?", "lightest": "Bạn nào nhẹ nhất?", "sawtip": "Bên nào chìm xuống là bên đó nặng hơn.",
+    "looks": "Đồ vật này giống hình nào?", "odd": "Hình nào không cùng nhóm với các hình còn lại?", "rankq": "Bạn được khoanh tròn đứng thứ mấy?", "rankhint": "Mình đếm từ lá cờ đỏ nhé.", "floorhint": "Tầng một ở dưới cùng. Mình đếm từ dưới lên nhé.",
+    "dots": "Chạm lần lượt các số từ bé đến lớn để nối thành hình nhé!", "dotnext": "Rồi tới số tiếp theo.", "dots10": "Đếm cách mười rồi nối các số nhé!", "dotsok": "Ra hình rồi! Đẹp quá!",
+    "tens": "Mỗi bó có mười que. Bé đếm số bó, rồi đếm số que lẻ nhé!", "tensq": "Có mấy chục?", "unitsq": "Có mấy đơn vị?", "stickq": "Vậy có tất cả bao nhiêu que tính?", "splittens": "Số này gồm bao nhiêu, cộng với mấy?",
+    "beforeq": "Số liền trước là số nào?", "afterq": "Số liền sau là số nào?", "betweenq": "Số nào ở giữa hai số này?",
+    "truth": "Quái vật tính thế này đúng hay sai?", "g-tf": "Đúng thì bấm nút có dấu tích, sai thì bấm nút có dấu nhân nhé.", "isright": "Phép tính này đúng rồi. Kết quả là", "iswrong": "Quái vật tính sai rồi. Kết quả phải là",
+    "clockq": "Mấy giờ rồi nhỉ?", "clocktip": "Kim ngắn chỉ giờ. Kim dài chỉ số mười hai là giờ đúng, chỉ số sáu là giờ rưỡi.",
+    "tomo": "Vậy ngày mai là thứ mấy?", "yest": "Vậy hôm qua là thứ mấy?", "after": "Vậy ngày kia là thứ mấy?", "before": "Vậy hôm kia là thứ mấy?",
+    "veg": "Mỗi loại rau củ giấu một con số. Bé tìm số đó nhé!", "vegq": "Hình này là số mấy?", "vegtwin": "Hai hình giống nhau thì cùng một số. Đó là số mấy?", "vegnext": "Biết số kia rồi. Vậy hình này là số mấy?",
+    "arrows": "Đi theo mũi tên, tính từng chặng tới đích nhé!", "payless": "Chưa đủ tiền rồi. Bé đưa thêm nhé.", "paymore": "Nhiều tiền quá. Bé lấy bớt lại nhé.", "paid": "Đủ tiền rồi! Cảm ơn bé!", "g-cash": "Chạm vào tờ tiền để trả, chạm lần nữa để lấy lại nhé.",
+    "fishok": "Bắt hết rồi! Mèo no bụng rồi!",
 })
 
 (ROOT / "js/lines.js").write_text("// Máy tạo ra từ tools/make_voice.py, đừng sửa tay. Mã câu: lời Bô nói.\nwindow.LINES = " + json.dumps(L, ensure_ascii=False, indent=0).replace("xăng ti mét", "xăng-ti-mét") + ";\n", "utf-8")

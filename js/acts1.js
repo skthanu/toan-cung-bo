@@ -16,7 +16,7 @@
       let at = 0, typed = "", miss = 0, here = 0, over = false;
       const same = b => typeof b.n === "string" ? typed === b.n : +typed === b.n;
       const show = () => { blanks[at].el.textContent = typed || "?"; ok.classList.toggle("ready", !!typed); };
-      const type = k => { if (over || !c.alive) return; fx("tap"); typed = k === "x" ? "" : typed.length > 1 ? typed : (typed === "0" ? "" : typed) + k; show(); };
+      const type = k => { if (over || !c.alive) return; fx("tap"); typed = k === "x" ? "" : typed.length > 2 ? typed : (typed === "0" ? "" : typed) + k; show(); };
       const keys = [1, 2, 3, 4, 5, "x", 6, 7, 8, 9, 0].map(k => tap(h("button.key" + (k === "x" ? ".wipe" : ""), { "aria-label": k === "x" ? "Xóa" : String(k), "data-k": k }, k === "x" ? icon("wipe") : String(k)), () => type(k)));
       const ok = tap(h("button.key.enter", { "aria-label": "Xong" }, icon("check")), check);
       const signs = ["+", minus].map(k => tap(h("button.key.signkey", { "aria-label": k === "+" ? "cộng" : "trừ", "data-k": k }, k), () => { if (over || !c.alive || typeof blanks[at].n !== "string") return; typed = k; show(); check(); }));
@@ -48,18 +48,26 @@
   }
   const blank = () => h("b.num.blank", {}, "?");
 
+  // Que tính: mỗi bó mười que, còn lại là que lẻ
+  const stick = (x, i) => `<rect x="${x}" y="4" width="5" height="62" rx="2.500" fill="${COLORS[i % 4]}"/>`;
+  const sticks = n => h("div.rods", { "aria-hidden": "true" }, range(1, Math.floor(n / 10)).map(() => h("span.bunch", { html: `<svg viewBox="0 0 64 70">${range(0, 9).map(i => stick(2 + i * 6, i)).join("")}<rect x="0" y="28" width="64" height="11" rx="5" fill="#24135c"/></svg>` })), n % 10 ? h("span.loose", { html: `<svg viewBox="0 0 ${(n % 10) * 13} 70">${range(0, n % 10 - 1).map(i => stick(4 + i * 13, i)).join("")}</svg>`, style: { "--k": n % 10 } }) : null);
   // Hình gợi ý cho phép tính: từng hàng mười chấm. Cộng: chấm đỏ thêm vào; trừ: chấm bị gạch đi.
   function picture([a, op, b], hide) {
     const n = op === "+" ? a + b : a;
+    if (n > 20) return h("div.beads.bundles", {}, sticks(a), sign(op), sticks(b));
     return h("div.beads", {}, range(1, n).map(i => h("i" + (op === "+" ? (i > a ? hide ? ".ask" : ".more" : "") : i > a - b ? ".cut" : ""))));
   }
   const helper = (c, sum, hide) => { const old = c.stage.querySelector(".beads"), p = picture(sum, hide); if (old) old.replaceWith(p); else c.stage.querySelector(".lines, .column").after(p); };
-  const askOf = ([a, op, b]) => [`${op === "+" ? "addq" : "subq"}-${a}-${b}`];
+  const askOf = ([a, op, b]) => { const id = `${op === "+" ? "addq" : "subq"}-${a}-${b}`; return root.LINES[id] ? [id] : ["n" + a, (op === "+" ? "plus" : "minus") + b]; };
 
   // Soạn một phép tính theo mức:
   //   op: "+", "-", "+-"; max: tổng (hoặc số bị trừ) lớn nhất; teen: dạng 12 + 3, 15 - 2 không nhớ; carry: 9 + 2, 8 + 3
   function sum(p) {
     const op = p.op === "+-" ? pick(["+", minus]) : p.op === "-" ? minus : "+";
+    if (p.two) { // số có hai chữ số, không nhớ: 1 là 30 + 40; 2 là 35 + 2; 3 là 24 + 13
+      const k = int(p.min2 || 1, p.two), t = int(2, 9), u = k > 1 ? int(1, 8) : 0, b = k === 2 ? int(1, 9 - u) : 10 * int(1, t - 1) + (k === 3 ? int(0, 9 - u) : 0), a = k === 2 ? 10 * t + u : 10 * (t - Math.floor(b / 10)) + u;
+      return op === "+" ? [a, op, b] : [a + b, op, b];
+    }
     if (p.big && op === minus) { const a = int(11, 20), b = 10 + int(0, a % 10 || (a === 20 ? 0 : 0)); return [a, op, b]; }
     if (p.teen && (!p.mix || Math.random() < .6)) {
       const t = int(p.ten ? 0 : 1, p.ten || 8), b = op === "+" ? int(p.ten ? 0 : 1, 9 - t) : int(1, t);
@@ -76,7 +84,7 @@
   /* ---------- Tính ---------- */
   A.calc = {
     name: "Tính nhẩm", pic: "ui-calc", icon: () => h("b.num.word", {}, "5+3"), tip: "Mỗi ngày hỏi miệng 5 phép tính lúc đi đường, khoảng 2 phút là đủ.",
-    lv: [{ op: "+", max: 7 }, { op: "+", max: 10, zero: true }, { op: "-", max: 10, zero: true }, { op: "+-", max: 10, zero: true }, { op: "+", max: 10, teen: true, ten: 1 }, { op: "+-", max: 10, teen: true, mix: true, carry: true }],
+    lv: [{ op: "+", max: 7 }, { op: "+", max: 10, zero: true }, { op: "-", max: 10, zero: true }, { op: "+-", max: 10, zero: true }, { op: "+", max: 10, teen: true, ten: 1 }, { op: "+-", max: 10, teen: true, mix: true, carry: true }, { op: "+-", two: 1 }, { op: "+-", two: 2 }, { op: "+-", two: 3 }],
     make: p => { const list = several(3, () => sum(p)); return { list, key: list.join("|") }; },
     async play(c, q) {
       const boxes = q.list.map(blank);
@@ -113,8 +121,8 @@
   /* ---------- Tính dọc: 12 + 3 ---------- */
   A.column = {
     name: "Tính dọc", pic: "ui-col", icon: () => h("span.colicon", {}, h("b.num", {}, "12"), h("b.num", {}, "+3")), tip: "Cho bé đặt tính trên giấy ô ly: hàng đơn vị thẳng nhau, tính từ phải sang trái.",
-    lv: [{ op: "+" }, { op: "-" }, { op: "-", big: true }, { op: "+-" }],
-    make: p => { const s = sum({ op: p.op, teen: true, big: p.big && Math.random() < .65 }); return { s, key: s.join("") }; },
+    lv: [{ op: "+" }, { op: "-" }, { op: "-", big: true }, { op: "+-" }, { op: "+-", two: 3 }],
+    make: p => { const s = p.two ? sum({ op: p.op, two: 3, min2: 3 }) : sum({ op: p.op, teen: true, big: p.big && Math.random() < .65 }); return { s, key: s.join("") }; },
     async play(c, q) {
       const [a, op, b] = q.s, r = value(q.s), u = blank(), t = blank(), ta = Math.floor(a / 10), tb = Math.floor(b / 10), tr = Math.floor(r / 10);
       c.stage.append(h("div.column", {}, h("span"), num(ta), num(a % 10), h("i", {}, op), tb ? num(tb) : h("span"), num(b % 10), h("hr"), h("span"), tr ? t : h("span"), u));
@@ -193,7 +201,7 @@
   /* ---------- Khoanh số lớn nhất, nhỏ nhất ---------- */
   A.minmax = {
     name: "Khoanh số", pic: "ui-ring", icon: () => h("span.ringed.found", {}, num(15), loop()), tip: "Xem lịch, hỏi bé trong các ngày 8, 12, 19 thì số nào lớn nhất.",
-    lv: [{ max: 12, k: 4 }, { max: 20, k: 5 }, { max: 20, k: 6 }],
+    lv: [{ max: 12, k: 4 }, { max: 20, k: 5 }, { max: 20, k: 6 }, { max: 99, k: 6 }],
     make: p => { const list = shuffle(range(p.max > 12 ? 3 : 0, p.max)).slice(0, p.k), big = Math.random() < .5; return { list, big, key: list.join() }; },
     async play(c, q) {
       const n = Math[q.big ? "max" : "min"](...q.list), say = q.big ? "max" : "min";
@@ -201,14 +209,14 @@
       const cards = q.list.map((v, i) => { const e = h("button.ringed", { "aria-label": String(v), "data-v": v, style: { "--r": (i % 3 - 1) * 4 + "deg" } }, num(v), loop()); return tap(e, () => {
         if (over) return;
         if (v === n) { over = true; fx("right"); e.classList.add("found"); return finish(); }
-        first = false; fx("wrong"); shakeIt(e); e.classList.add("dim"); talk("num" + v, 120, "no2", 100, say); }); });
+        first = false; fx("wrong"); shakeIt(e); e.classList.add("dim"); talk((root.LINES["num" + v] ? "num" : "n") + v, 120, "no2", 100, say); }); });
       const box = h("div.items.rings", {}, cards); c.stage.append(box); fit(box, q.list.length, { max: 150, gap: 18 });
       c.foot.className = "foot tracks"; c.foot.replaceChildren(h("div.scale", {}, ...(q.big ? ["s", "l"] : ["l", "s"]).map((x, i) => h(`i.bar-${x}${i ? ".hot" : ""}`))));
       const right = cards[q.list.indexOf(n)];
       await c.teach("minmax", () => [{ vi: say, el: right, act: () => right.click() }]);
       c.answer = n; if (!over) c.ask(say);
       await end;
-      return { ok: first, say: ["num" + n] };
+      return { ok: first, say: [(root.LINES["num" + n] ? "num" : "n") + n] };
     },
   };
   function loop() { return h("span.loop", { html: '<svg viewBox="0 0 100 100"><path d="M62 9C30 2 6 24 8 52c2 28 28 42 52 38 26-4 36-30 30-50C85 20 66 8 44 12" fill="none" stroke="#f0533f" stroke-width="6" stroke-linecap="round"/></svg>' }); }
@@ -216,7 +224,7 @@
   /* ---------- Xếp số theo thứ tự ---------- */
   A.order = {
     name: "Xếp số", pic: "ui-stairs", icon: () => h("span.stairicon", {}, [1, 2, 3, 4].map(() => h("i"))), tip: "Viết 6 số lên giấy nhớ, cho bé xếp từ bé đến lớn rồi ngược lại.",
-    lv: [{ max: 10, k: 5 }, { max: 20, k: 5, down: true }, { max: 20, k: 6, down: true }],
+    lv: [{ max: 10, k: 5 }, { max: 20, k: 5, down: true }, { max: 20, k: 6, down: true }, { max: 99, k: 6, down: true }],
     make: p => { const list = shuffle(range(0, p.max)).slice(0, p.k); return { list, down: !!p.down && Math.random() < .5, key: list.join() }; },
     async play(c, q) {
       const seq = [...q.list].sort((a, b) => q.down ? b - a : a - b), k = seq.length, say = q.down ? "desc" : "asc";
@@ -381,8 +389,9 @@
   /* ---------- Dãy số: số liền trước, liền sau ---------- */
   A.chain = {
     name: "Dãy số", pic: "egg", tip: "Hỏi bé: số liền trước số 15 là số nào, số liền sau là số nào?",
-    lv: [{ max: 10 }, { max: 20 }, { max: 20, back: true }],
+    lv: [{ max: 10 }, { max: 20 }, { max: 20, back: true }, { max: 100, by: 10 }, { max: 100, by: 1 }, { max: 100, by: 5 }],
     make: p => {
+      if (p.by) { const top = 100 / p.by - 3, list = several(2, () => [int(p.by > 1 ? 1 : 21, top)]).map(([s]) => ({ row: range(s, s + 3).map(v => v * p.by), hide: shuffle([[2, 3], [1, 3], [0, 3], [1, 2]])[0] })); return { list, key: list.map(l => l.row[0]).join() }; }
       const list = range(1, 2).map(i => { const s = int(p.max > 10 ? 7 * (i - 1) + 3 : 5 * (i - 1), p.max > 10 ? 7 * i + 2 : 5 * i - (i > 1 ? 3 : 1)), row = range(s, s + 3), hide = shuffle([[0, 2], [1, 3], [0, 3], [1, 2]])[0]; if (p.back && Math.random() < .6) row.reverse(); return { row, hide }; });
       return { list, key: list.map(l => l.row[0]).join() };
     },
@@ -397,6 +406,6 @@
   };
   // Thứ tự trong màn trò chơi; OLD: các trò cũ còn hợp với cấp này
   root.NEW_ACTS = ["calc", "match", "bond", "house", "fill", "write", "story", "trio", "expr", "column", "chain", "order", "minmax", "mixed", "measure"];
-  root.OLD_ACTS = ["sign", "pattern", "size", "bridge", "jump", "box", "shapes", "build", "trace"];
   root.ActKit.sum = sum; root.ActKit.value = value; root.ActKit.picture = picture;
+  Object.assign(root.ActKit, { sticks, entry, blank, askOf, several });
 })(window);

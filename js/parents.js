@@ -25,7 +25,7 @@
     let sure = false;
     app.screen(h("main.parents", {}, h("header.top", {}, app.backBtn(), h("h1", {}, "Góc bố mẹ")), h("div.sheet", {},
       h("section", {}, h("h2", {}, `Tiến bộ của ${me.name}`),
-        h("p", {}, `Bài ${root.AGES[st.track].name}: đã qua ${Object.keys(app.passed).length} trên 30 chặng, được ${st.stars} ngôi sao, nuôi ${st.friends.length} bạn trong trại.`),
+        h("p", {}, `Bài ${root.AGES[st.track].name}: đã qua ${Object.keys(app.passed).length} trên ${(st.track ? root.STATIONS1 : root.STATIONS).length} chặng, được ${st.stars} ngôi sao, nuôi ${st.friends.length} bạn trong trại.`),
         weak ? h("p.tip", {}, h("b", {}, `Thử ở nhà (${weak.A.name.toLowerCase()}): `), weak.A.tip) : h("p", {}, "Bé chơi xong chặng đầu tiên thì kết quả sẽ hiện ở đây."),
         skills.map(x => h("div.skill", {}, h("span", {}, x.A.name), h("i.bar", {}, h("i", { style: { width: Math.round(x.s * 100) + "%" } })), h("em", {}, word(x)))),
         skills.length ? h("small", {}, "Tính theo 20 câu gần nhất của mỗi phần, chỉ kể lần chạm đầu tiên.") : null),

@@ -4,7 +4,7 @@
   const { talk, fx, stop, unlock } = root.Sound;
   const { calf, icon } = root.Bo;
   const { Acts, LANDS } = root;
-  // Hai cấp, mỗi cấp 30 chặng và tiến độ riêng: state.track là 0 với bé 3–4 tuổi, 1 với bé 5–6 tuổi
+  // Hai cấp, số chặng xem trong levels.js và tiến độ riêng: state.track là 0 với bé 3–4 tuổi, 1 với bé 5–6 tuổi
   const plan = () => state.track ? root.STATIONS1 : root.STATIONS, passed = () => state.track ? state.stations1 : state.stations;
   const box = document.getElementById("app");
   let kid = Store.kids.list.find(k => k.id === Store.kids.last) || Store.kids.list[0], state, cur = null, back = null, started = false;
@@ -65,11 +65,11 @@
   app.map = async hello => {
     if (!kid.age) return app.askAge(hello);
     if (Store.tired(state)) return app.sleep();
-    const W = innerWidth, u = Math.max(104, Math.min(150, Math.min(W, innerHeight) * .27)), head = u * 1.25, H = (head + 6 * u) * 5 + u * 1.1, amp = Math.min(W * .27, 230), at = nextStation(), here = at < 0 ? 29 : at;
+    const N = plan().length, K = N / 6, lands6 = LANDS.slice(0, K), W = innerWidth, u = Math.max(104, Math.min(150, Math.min(W, innerHeight) * .27)), head = u * 1.25, H = (head + 6 * u) * K + u * 1.1, amp = Math.min(W * .27, 230), at = nextStation(), here = at < 0 ? N - 1 : at;
     const pos = i => ({ x: W / 2 + amp * Math.sin(i * 1.12 + .4), y: Math.floor(i / 6) * (head + 6 * u) + head + (i % 6 + .45) * u });
-    const lands = LANDS.map((l, k) => h(`section.land.l${k + 1}`, { style: { top: k * (head + 6 * u) + "px", height: head + 6 * u + (k === 4 ? u * 1.1 : 0) + "px" } },
+    const lands = lands6.map((l, k) => h(`section.land.l${k + 1}`, { style: { top: k * (head + 6 * u) + "px", height: head + 6 * u + (k === K - 1 ? u * 1.1 : 0) + "px" } },
       l.props.map((p, j) => { const i = k * 6 + j, q = pos(i), left = q.x > W / 2, x = left ? int(4, 14) : int(78, 88); return h("span.prop", { style: { left: x + "%", top: q.y - k * (head + 6 * u) + "px" } }, pic(p)); })));
-    const pts = range(0, 29).map(pos), d = pts.map((p, i) => { if (!i) return `M${p.x} ${p.y}`; const o = pts[i - 1], m = (o.y + p.y) / 2; return `C${o.x} ${m} ${p.x} ${m} ${p.x} ${p.y}`; }).join("");
+    const pts = range(0, N - 1).map(pos), d = pts.map((p, i) => { if (!i) return `M${p.x} ${p.y}`; const o = pts[i - 1], m = (o.y + p.y) / 2; return `C${o.x} ${m} ${p.x} ${m} ${p.x} ${p.y}`; }).join("");
     const road = h("div.road", { html: `<svg width="${W}" height="${H}"><path d="${d}" class="r1"/><path d="${d}" class="r2"/></svg>` });
     const stones = pts.map((p, i) => {
       const got = passed()[i], ok = open(i);
@@ -80,7 +80,7 @@
     });
     // Bé 5–6 tuổi: cứ ba chặng có một quái vật đứng chắn đường
     const foes = state.track ? pts.map((p, i) => { const m = root.Hero.bossAt(i); return m < 0 ? null : h("span.mapfoe" + (i in passed() ? ".tame" : open(i) ? ".near" : ""), { style: { left: p.x + (p.x > W / 2 ? -.62 : .62) * u + "px", top: p.y + "px" } }, root.Monsters.monster(m, i in passed() ? ".good" : "")); }) : [];
-    const signs = LANDS.map((l, k) => h("h2.sign", { style: { top: k * (head + 6 * u) + "px" } }, l.name));
+    const signs = lands6.map((l, k) => h("h2.sign", { style: { top: k * (head + 6 * u) + "px" } }, l.name));
     const bo = h("div.walker.mapbo", { style: { left: pts[here].x + "px", top: pts[here].y + "px" } }, calf());
     const sc = h("div.scroll", {}, h("div.world", { style: { height: H + "px", "--u": u + "px" } }, lands, road, signs, foes, stones, bo));
     const pend = Math.floor(state.stars / 10) > state.friends.length;
@@ -228,9 +228,9 @@
   app.games = () => {
     const card = (id, name, icn, lv, max, go) => h("button.card.g-" + id, { onclick: () => { fx("star"); go(); } }, h("span.face", {}, icn), h("b", {}, name), max ? h("span.lv", { "aria-label": `Mức ${lv + 1} trên ${max}` }, range(0, max - 1).map(i => h("i" + (i <= lv ? ".on" : "")))) : null);
     const c = app.screen(h("main.games", {}, h("header.top", {}, app.backBtn(), h("h1", {}, "Trò chơi"), app.hearBtn()), h("div.cards", {},
-      state.track ? h("button.card.g-hero", { onclick: () => { fx("star"); root.Hero.menu(app); } }, h("div.dots"), root.Monsters.hero(), h("b", {}, "Siêu Bô đánh quái vật"), root.Monsters.monster(Math.min(11, Object.keys(state.monsters).length))) : null,
+      state.track ? h("button.card.g-hero", { onclick: () => { fx("star"); root.Hero.menu(app); } }, h("div.dots"), root.Monsters.hero(), h("b", {}, "Siêu Bô đánh quái vật"), root.Monsters.monster(Math.min(root.Monsters.M.length - 1, Object.keys(state.monsters).length))) : null,
       card("sky", "Nhảy mây", calf(), 0, 0, () => root.Sky.play(app)),
-      (state.track ? [...root.NEW_ACTS, ...root.OLD_ACTS] : Object.keys(Acts).filter(k => !root.NEW_ACTS.includes(k))).map(id => [id, Acts[id]]).map(([id, A]) => card(id, A.name, A.icon ? A.icon() : pic(A.pic), Math.min((state.skill[id] || { lv: easy(id) }).lv, A.lv.length - 1), A.lv.length, () => app.play(id))))), app.map);
+      root.ROOMS[state.track].flatMap(([title, ids]) => [h("h2.room", {}, title), ...ids.map(id => [id, Acts[id]]).map(([id, A]) => card(id, A.name, A.icon ? A.icon() : pic(A.pic), Math.min((state.skill[id] || { lv: easy(id) }).lv, A.lv.length - 1), A.lv.length, () => app.play(id)))]))), app.map);
     app.music(true); c.ask("games");
   };
 

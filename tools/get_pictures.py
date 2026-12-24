@@ -23,6 +23,9 @@ PICS = {
     "ui-games": "Video game", "ui-farm": "House with garden", "ui-crate": "Package", "ui-gift": "Wrapped gift", "ui-nest": "Nest with eggs",
     "tree": "Deciduous tree", "pine": "Evergreen tree", "sunflower": "Sunflower", "tulip2": "Hibiscus", "boat": "Sailboat", "mountain": "Snow-capped mountain", "rainbow": "Rainbow", "house": "House",
     "castle": "Castle", "mushroom": "Mushroom", "rocket": "Rocket", "sun": "Sun", "moon": "Full moon", "planet": "Ringed planet", "cloud": "Cloud", "grape": "Grapes", "rice": "Sheaf of rice", "train": "Locomotive", "croc": "Crocodile", "pencil": "Pencil",
+    # đồ vật quanh bé: giống hình gì, khác loại, đi chợ
+    "ball": "Basketball", "door": "Door", "phone": "Mobile phone", "pizza": "Pizza", "setsquare": "Triangular ruler", "heart": "Red heart", "kite": "Kite", "corn": "Ear of corn", "tomato": "Tomato", "eggplant": "Eggplant",
+    "bus": "Bus", "bike": "Bicycle", "heli": "Helicopter", "book": "Closed book", "teddy": "Teddy bear", "icecream": "Ice cream", "orange": "Tangerine", "broccoli": "Broccoli", "window": "Window", "feather": "Feather",
 }
 
 def get(item):
