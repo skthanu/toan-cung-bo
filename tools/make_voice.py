@@ -1,0 +1,124 @@
+"""Soạn mọi câu Bô nói, ghi ra js/lines.js và tạo tiếng audio/<mã>.mp3 bằng Piper (giọng VAIS-1000, CC BY 4.0).
+
+Cần:  pip install piper-tts   và ffmpeg
+Tải vi_VN-vais1000-medium.onnx và .onnx.json tại https://huggingface.co/rhasspy/piper-voices
+Chạy: python tools/make_voice.py <file .onnx>     (chỉ tạo câu còn thiếu hoặc đã đổi lời; 3 luồng cùng lúc)
+      python tools/make_voice.py                  (chỉ ghi lại js/lines.js và đóng gói)
+"""
+import base64, hashlib, json, re, subprocess, sys
+from pathlib import Path
+
+sys.stdout.reconfigure(encoding="utf-8")
+ROOT = Path(__file__).resolve().parent.parent
+UNIT = "không một hai ba bốn năm sáu bảy tám chín mười".split()
+
+def num(n):
+    if n <= 10: return UNIT[n]
+    t, u = divmod(n, 10)
+    tens = "mười" if t == 1 else UNIT[t] + " mươi"
+    if u == 0: return tens
+    return tens + " " + ("lăm" if u == 5 else "mốt" if u == 1 and t > 1 else "tư" if u == 4 and t > 1 else UNIT[u])
+
+THINGS = {"duck": "con vịt", "chick": "con gà con", "fish": "con cá", "cat": "con mèo", "bug": "con bọ rùa", "butterfly": "con bướm",
+          "apple": "quả táo", "flower": "bông hoa", "star": "ngôi sao", "car": "chiếc ô tô", "balloon": "quả bóng bay", "egg": "quả trứng"}
+FOODS = {"apple": "quả táo", "banana": "quả chuối", "mango": "quả xoài", "berry": "quả dâu", "carrot": "củ cà rốt", "cookie": "cái bánh quy"}
+SHAPES = {"circle": "hình tròn", "square": "hình vuông", "triangle": "hình tam giác", "rect": "hình chữ nhật", "oval": "hình bầu dục", "star": "hình ngôi sao", "heart": "hình trái tim", "diamond": "hình thoi"}
+FRIENDS = {"dog": "Con chó", "rabbit": "Con thỏ", "pig": "Con lợn", "hen": "Con gà trống", "sheep": "Con cừu", "turtle": "Con rùa", "frog": "Con ếch", "hedgehog": "Con nhím",
+           "fox": "Con cáo", "tiger": "Con hổ", "panda": "Con gấu trúc", "koala": "Con gấu túi", "monkey": "Con khỉ", "elephant": "Con voi", "giraffe": "Con hươu cao cổ", "lion": "Con sư tử",
+           "zebra": "Con ngựa vằn", "penguin": "Con chim cánh cụt", "owl": "Con cú mèo", "octopus": "Con bạch tuộc", "whale": "Con cá voi", "dino": "Con khủng long", "unicorn": "Con kỳ lân", "dragon": "Con rồng"}
+
+L = {
+    "hello": "Chào bé! Cùng Bô học toán nào!", "who": "Hôm nay bạn nào chơi?", "map": "Bấm nút đỏ để đi cùng Bô nhé!",
+    "yes1": "Đúng rồi!", "yes2": "Giỏi quá!", "yes3": "Tuyệt vời!", "yes4": "Chính xác!", "yes5": "Bé giỏi lắm!",
+    "no1": "Chưa đúng rồi. Bé thử lại nhé.", "no2": "Bé nhìn kỹ lại nhé.", "together": "Mình cùng đếm nhé.",
+    "stars1": "Xong rồi! Bé được một ngôi sao!", "stars2": "Giỏi quá! Bé được hai ngôi sao!", "stars3": "Tuyệt vời! Bé được ba ngôi sao!",
+    "egg": "Đủ mười ngôi sao rồi! Bé có một quả trứng!", "hatch": "Chạm vào quả trứng để trứng nở nhé!", "newfriend": "A! Trại mình có bạn mới!",
+    "farm": "Đây là trại của Bô!", "farmempty": "Trại chưa có bạn nào. Bé kiếm đủ mười ngôi sao thì trứng sẽ nở nhé!", "farmcount": "Trại có mấy bạn? Mình cùng đếm nhé!",
+    "games": "Bé thích chơi trò nào?", "locked": "Chỗ này chưa tới. Bé đi từng hòn đá nhé!",
+    "sleep": "Hôm nay bé học đủ rồi. Bô buồn ngủ quá. Mai mình chơi tiếp nhé!",
+    "land1": "Đồng lúa. Đếm từ một đến năm!", "land2": "Vườn quả. Đếm đến mười!", "land3": "Xóm hình. Hình khối và quy luật!", "land4": "Bến sông. Thêm vào và bớt đi!", "land5": "Núi mây. Đếm đến hai mươi!",
+    "more": "Chưa đủ đâu. Bé lấy thêm nhé.", "less": "Nhiều quá rồi. Bé bớt ra nhé.", "yum": "Ngon quá! Cảm ơn bé!",
+    "moreask": "Bên nào nhiều hơn?", "lessask": "Bên nào ít hơn?", "bigask": "Số nào lớn hơn?", "smallask": "Số nào bé hơn?",
+    "sign": "Cá sấu thích ăn số lớn hơn. Miệng cá sấu há về bên nào?", "sign2": "Cá sấu há miệng về bên nào?",
+    "bridge": "Cây cầu bị thiếu. Số nào còn thiếu nhỉ?", "bridgeback": "Mình đếm ngược nhé. Số nào còn thiếu?",
+    "build": "Chỗ này cần hình nào?", "built-house": "Thành ngôi nhà rồi!", "built-rocket": "Thành tên lửa rồi!", "built-fish": "Thành con cá rồi!", "built-boat": "Thành chiếc thuyền rồi!", "built-car": "Thành ô tô rồi!", "built-tree": "Thành cây thông rồi!",
+    "train": "Toa tàu tiếp theo chở gì nhỉ?", "trainok": "Đúng rồi! Tàu chạy thôi!",
+    "biggest": "Con nào to nhất?", "smallest": "Con nào bé nhất?", "longest": "Bút chì nào dài nhất?", "shortest": "Bút chì nào ngắn nhất?", "sizeup": "Bé chạm lần lượt, từ bé đến to nhé.", "sizedown": "Bé chạm lần lượt, từ to đến bé nhé.",
+    "ten10": "Thêm mấy quả trứng nữa thì đủ mười?", "ten5": "Thêm mấy quả trứng nữa thì đủ năm?",
+    "box": "Nhìn nhanh nhé!", "boxask": "Trong hộp có mấy con bọ rùa?", "jump": "Bô nhảy tới số mấy?",
+    "sky": "Bô nhảy lên mây nào! Bé chạm vào đám mây có số đúng nhé!", "skynext": "Số tiếp theo là số mấy?", "skyend": "Bô nhảy cao quá! Chơi nữa nhé?", "skybest": "Kỷ lục mới! Bô chưa bao giờ nhảy cao thế!", "skyoops": "Ối! Chạm vào đám mây khác nhé!",
+    "g-count": "Chạm vào từng con để đếm nhé.", "g-num": "Đếm xong thì chạm vào số đúng.", "g-feed": "Chạm vào đây để lấy cho Bô.", "g-done": "Đủ rồi thì bấm nút xanh nhé.", "g-trace": "Đặt ngón tay vào chấm đỏ, rồi đi theo nét chữ nhé.",
+    "g-side": "Chạm vào bên bé chọn nhé.", "g-tap": "Chạm vào đây nhé.", "g-pop": "Chạm vào bong bóng để bong bóng nổ nhé.", "g-box": "Muốn xem lại thì chạm vào hộp nhé.", "g-pick": "Chạm vào ô bé chọn ở đây nhé.", "g-slot": "Chạm vào ô trống để thêm trứng nhé.", "g-go": "Bấm nút đỏ này để bắt đầu nhé.",
+}
+W = {n: num(n) for n in range(31)}
+cap = lambda s: s[0].upper() + s[1:]
+for n in range(31): L[f"n{n}"] = cap(W[n]) + "."
+for n in range(21): L[f"num{n}"] = f"Số {W[n]}."; L[f"pop{n}"] = f"Tìm bong bóng số {W[n]} nhé!"
+for n in range(11): L[f"trace{n}"] = f"Cùng viết số {W[n]} nào!"
+for n in range(1, 25): L[f"friends{n}"] = f"Trại có {W[n]} bạn!"
+for n in range(1, 10): L[f"togo{n}"] = f"Còn {W[n]} ngôi sao nữa là có trứng nhé!"
+for k, v in THINGS.items():
+    L[f"ask-{k}"] = f"Có mấy {v}?"
+    for n in range(1, 21 if k == "egg" else 11): L[f"have-{k}-{n}"] = f"Có {W[n]} {v}."
+for k in ("duck", "chick", "flower", "car"):
+    L[f"all-{k}"] = f"Tất cả có mấy {THINGS[k]}?"
+    for n in range(1, 10): L[f"plus-{k}-{n}"] = f"Thêm {W[n]} {THINGS[k]} nữa."
+for k, go in (("balloon", "Bay mất"), ("butterfly", "Bay đi"), ("fish", "Bơi đi")):
+    L[f"left-{k}"] = f"Còn lại mấy {THINGS[k]}?"
+    for n in range(1, 10): L[f"away-{k}-{n}"] = f"{go} {W[n]} {THINGS[k]}."
+for k, v in FOODS.items():
+    for n in range(1, 11): L[f"feed-{k}-{n}"] = f"Bé cho Bô {W[n]} {v} nhé!"
+for k, v in SHAPES.items(): L[f"shape-{k}"] = cap(v) + "."; L[f"find-{k}"] = f"Bé tìm hết các {v} nhé!"
+for k, v in FRIENDS.items(): L[f"f-{k}"] = v + "!"
+for a in range(1, 11):
+    for b in range(1, 11):
+        if a > b:
+            L[f"more-{a}-{b}"] = f"{cap(W[a])} nhiều hơn {W[b]}."; L[f"less-{b}-{a}"] = f"{cap(W[b])} ít hơn {W[a]}."
+            L[f"big-{a}-{b}"] = f"{cap(W[a])} lớn hơn {W[b]}."; L[f"small-{b}-{a}"] = f"{cap(W[b])} bé hơn {W[a]}."
+        if a + b <= 10: L[f"add-{a}-{b}"] = f"{cap(W[a])} cộng {W[b]} bằng {W[a + b]}."; L[f"addq-{a}-{b}"] = f"{cap(W[a])} cộng {W[b]} bằng mấy?"
+        if b < a: L[f"sub-{a}-{b}"] = f"{cap(W[a])} trừ {W[b]} bằng {W[a - b]}."; L[f"subq-{a}-{b}"] = f"{cap(W[a])} trừ {W[b]} bằng mấy?"
+    L[f"same{a}"] = f"{cap(W[a])} bằng {W[a]}."
+    L[f"at{a}"] = f"Bô đang đứng ở số {W[a]}."
+    L[f"teen{a}"] = f"Mười thêm {W[a]} là {W[10 + a]}."
+for k in range(1, 6): L[f"fwd{k}"] = f"Nhảy tới {W[k]} bước."; L[f"back{k}"] = f"Nhảy lùi {W[k]} bước."
+for t in (5, 10):
+    for k in range(1, t): L[f"make{t}-{k}"] = f"{cap(W[k])} thêm {W[t - k]} là {W[t]}."
+
+(ROOT / "js/lines.js").write_text("// Máy tạo ra từ tools/make_voice.py, đừng sửa tay. Mã câu: lời Bô nói.\nwindow.LINES = " + json.dumps(L, ensure_ascii=False, indent=0) + ";\n", "utf-8")
+OUT = ROOT / "audio"
+SLOW = lambda i: bool(re.match(r"(f-|shape-|n\d+$|num)", i))  # câu chỉ một, hai tiếng: đọc chậm hơn cho rõ
+sig = lambda i: hashlib.md5((L[i] + (" chậm" if SLOW(i) else "")).encode()).hexdigest()[:8]
+STAMP = ROOT / "tools/voice-made.json"  # lời của lần tạo trước, để biết câu nào đã đổi
+made = json.loads(STAMP.read_text("utf-8")) if STAMP.exists() else {}
+
+
+def work(model, ids):
+    import numpy as np, onnxruntime as ort
+    from piper import PiperVoice, SynthesisConfig
+    voice = PiperVoice.load(model)
+    for i in ids:
+        cfg = SynthesisConfig(length_scale=1.38 if SLOW(i) else 1.12, noise_scale=.5, noise_w_scale=.333)
+        bits = list(voice.synthesize(L[i], cfg)); sr = bits[0].sample_rate
+        x = np.concatenate([np.concatenate([c.audio_float_array, np.zeros(int(.2 * sr), np.float32)]) for c in bits])
+        loud = np.where(np.abs(x) > .01)[0]
+        x = x[max(0, loud[0] - int(.03 * sr)):loud[-1] + int(.1 * sr)]
+        f = int(.02 * sr); rms = np.sqrt(np.mean(x[:len(x) // f * f].reshape(-1, f) ** 2, axis=1))
+        x = x * min(.13 / np.sqrt(np.mean(rms[rms > rms.max() * .15] ** 2)), .95 / np.abs(x).max())  # các câu to đều nhau
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-", "-b:a", "40k", str(OUT / f"{i}.mp3")], input=x.astype("<f4").tobytes(), check=True)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 2: work(sys.argv[1], json.loads(sys.stdin.read())); sys.exit()
+    todo = [i for i in L if made.get(i) != sig(i) or not (OUT / f"{i}.mp3").exists()]
+    print(len(L), "câu, cần tạo", len(todo) if len(sys.argv) > 1 else f"{len(todo)} (chưa đưa file giọng nên bỏ qua)")
+    if len(sys.argv) > 1 and todo:
+        ps = []
+        for k in range(3):
+            p = subprocess.Popen([sys.executable, __file__, sys.argv[1], "part"], stdin=subprocess.PIPE); p.stdin.write(json.dumps(todo[k::3]).encode()); p.stdin.close(); ps.append(p)
+        if any([p.wait() for p in ps]): sys.exit("Có luồng bị lỗi, chạy lại để làm tiếp")
+        STAMP.write_text(json.dumps({i: sig(i) for i in L}, indent=0), "utf-8")
+    for f in OUT.glob("*.mp3"):
+        if f.stem not in L: f.unlink()
+    pack = {i: base64.b64encode((OUT / f"{i}.mp3").read_bytes()).decode() for i in L if (OUT / f"{i}.mp3").exists()}
+    (OUT / "pack.json").write_text(json.dumps(pack), "utf-8")
+    print("Gói tiếng:", len(pack), "câu,", round((OUT / "pack.json").stat().st_size / 1e6, 1), "MB")

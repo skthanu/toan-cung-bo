@@ -1,0 +1,225 @@
+// Nối các màn: chào, bản đồ, bài học, kết quả, trứng nở, phòng trò chơi, trại.
+(function (root) {
+  const { h, pic, wait, int, pick, range, shuffle, fit, Store } = root.Core;
+  const { talk, fx, stop, unlock } = root.Sound;
+  const { calf, icon } = root.Bo;
+  const { Acts, STATIONS, LANDS } = root;
+  const box = document.getElementById("app");
+  let kid = Store.kids.list.find(k => k.id === Store.kids.last) || Store.kids.list[0], state = Store.load(kid.id), cur = null, back = null, started = false;
+
+  const app = {
+    get state() { return state; }, get kid() { return kid; }, get cur() { return cur; },
+    save() { Store.save(kid.id, state); },
+    settings() { root.Sound.setMusic(state.settings.music); root.Sound.setSlow(state.settings.slow); },
+    music: on => root.Sound.music(on),
+    wipe(id) { kid = Store.kids.list.find(k => k.id === id); Store.kids.last = id; Store.saveKids(); state = Store.load(id); app.settings(); },
+    use(id) { app.save(); kid = Store.kids.list.find(k => k.id === id) || Store.kids.list[0]; Store.kids.last = kid.id; Store.saveKids(); state = Store.load(kid.id); app.settings(); },
+  };
+
+  // Đổi màn. Trả về c, "cuộc chơi" hiện tại; c.alive thành false khi bé rời màn này.
+  app.screen = (el, onBack = app.map) => {
+    if (cur) cur.alive = false;
+    stop(); back = onBack;
+    const c = cur = { root: el, alive: true, prompt: [], help: null,
+      ask(...ids) { c.prompt = ids; if (c.alive) talk(...ids); },
+      async teach(key, steps, then) { if (c.alive) await root.Guide.first(app, c, key, steps, () => { if (then) then(); }); } };
+    box.replaceChildren(el);
+    scrollTo(0, 0);
+    return c;
+  };
+  app.back = () => { fx("tap"); (back || app.map)(); };
+  app.backBtn = () => h("button.round.back", { "aria-label": "Quay lại", onclick: app.back }, icon("back"));
+  app.hearBtn = () => h("button.round.hear", { "aria-label": "Nghe lại", onclick: () => { fx("tap"); if (cur && cur.prompt.length && !cur.teaching) talk(...cur.prompt); } }, icon("speaker"));
+  app.helpBtn = () => h("button.round.help", { "aria-label": "Chỉ cách chơi", onclick: () => { fx("tap"); if (cur && cur.help) cur.help(); } }, "?");
+  history.replaceState(1, ""); history.pushState(2, "");
+  addEventListener("popstate", () => { history.pushState(2, ""); if (started) app.back(); }); // nút Back của Android
+
+  /* ---------- Chào ---------- */
+  app.welcome = () => {
+    const many = Store.kids.list.length > 1;
+    const go = id => { unlock(); fx("star"); if (id) app.use(id); app.settings(); started = true; app.music(true); app.map(true); };
+    app.screen(h("main.hello", {},
+      h("div.title", {}, h("div.sums", { "aria-hidden": "true" }, [1, 2, 3].map(n => h("b.num", {}, String(n)))), h("h1", {}, "Toán cùng Bô")),
+      calf(),
+      many ? h("div.who", {}, Store.kids.list.map(k => h("button.kid", { "aria-label": k.name, onclick: () => go(k.id) }, pic(k.pic), h("b", {}, k.name)))) : h("button.go.big", { "aria-label": "Vào chơi", onclick: () => go() }, icon("next"))), app.welcome);
+  };
+
+  /* ---------- Bản đồ ---------- */
+  const nextStation = () => { const i = STATIONS.findIndex((_, k) => !(k in state.stations)); return i; };
+  const open = i => state.settings.open || i in state.stations || i === nextStation();
+  const starTray = (n = state.stars % 10) => h("span.startray", { "aria-hidden": "true" }, range(1, 10).map(i => h("i" + (i <= n ? ".on" : ""))));
+  app.starTray = starTray;
+
+  app.map = async hello => {
+    if (Store.tired(state)) return app.sleep();
+    const W = innerWidth, u = Math.max(104, Math.min(150, Math.min(W, innerHeight) * .27)), head = u * 1.25, H = (head + 6 * u) * 5 + u * 1.1, amp = Math.min(W * .27, 230), at = nextStation(), here = at < 0 ? 29 : at;
+    const pos = i => ({ x: W / 2 + amp * Math.sin(i * 1.12 + .4), y: Math.floor(i / 6) * (head + 6 * u) + head + (i % 6 + .45) * u });
+    const lands = LANDS.map((l, k) => h(`section.land.l${k + 1}`, { style: { top: k * (head + 6 * u) + "px", height: head + 6 * u + (k === 4 ? u * 1.1 : 0) + "px" } },
+      l.props.map((p, j) => { const i = k * 6 + j, q = pos(i), left = q.x > W / 2, x = left ? int(4, 14) : int(78, 88); return h("span.prop", { style: { left: x + "%", top: q.y - k * (head + 6 * u) + "px" } }, pic(p)); })));
+    const pts = range(0, 29).map(pos), d = pts.map((p, i) => { if (!i) return `M${p.x} ${p.y}`; const o = pts[i - 1], m = (o.y + p.y) / 2; return `C${o.x} ${m} ${p.x} ${m} ${p.x} ${p.y}`; }).join("");
+    const road = h("div.road", { html: `<svg width="${W}" height="${H}"><path d="${d}" class="r1"/><path d="${d}" class="r2"/></svg>` });
+    const stones = pts.map((p, i) => {
+      const got = state.stations[i], ok = open(i);
+      return h("button.stop" + (i in state.stations ? ".passed" : "") + (i === at ? ".now" : "") + (ok ? "" : ".shut"), { "aria-label": `Chặng ${i + 1}` + (ok ? "" : ", chưa tới"), style: { left: p.x + "px", top: p.y + "px" }, onclick: () => {
+        if (!ok) { fx("wrong"); talk("locked"); sc.scrollTo({ top: pts[here].y - innerHeight * .45, behavior: "smooth" }); return; }
+        fx("tap"); app.station(i);
+      } }, h("b.num", {}, String(i + 1)), got ? h("span.got3", { "aria-hidden": "true" }, range(1, 3).map(s => h("i" + (s <= got ? ".on" : "")))) : null);
+    });
+    const signs = LANDS.map((l, k) => h("h2.sign", { style: { top: k * (head + 6 * u) + "px" } }, l.name));
+    const bo = h("div.walker.mapbo", { style: { left: pts[here].x + "px", top: pts[here].y + "px" } }, calf());
+    const sc = h("div.scroll", {}, h("div.world", { style: { height: H + "px", "--u": u + "px" } }, lands, road, signs, stones, bo));
+    const pend = Math.floor(state.stars / 10) > state.friends.length;
+    const go = h("button.go", { "aria-label": at < 0 ? "Ôn tập" : `Đi chặng ${at + 1}`, onclick: () => { fx("star"); at < 0 ? app.review() : app.station(at); } }, icon("next"));
+    const c = app.screen(h("main.map", {}, sc,
+      h("header.maptop", {}, h("button.me", { "aria-label": "Đổi bé hoặc vào góc bố mẹ", onclick: () => { fx("tap"); root.Parents.gate(app); } }, pic(kid.pic), h("span", {}, "Bố mẹ")), h("button.trayBtn", { "aria-label": `${state.stars % 10} ngôi sao, đủ 10 thì trứng nở`, onclick: () => { fx("tap"); const n = 10 - state.stars % 10; pend ? app.hatch() : talk("togo" + Math.min(9, n)); } }, starTray(pend ? 10 : undefined), pic("egg"))),
+      h("nav.dock", {}, h("button.dockbtn", { onclick: () => { fx("tap"); app.games(); } }, pic("ui-games"), h("b", {}, "Trò chơi")), go, h("button.dockbtn", { onclick: () => { fx("tap"); app.farm(); } }, pic("ui-farm"), h("b", {}, "Trại"), pend ? h("i.badge", {}, "1") : null))), app.map);
+    sc.scrollTop = pts[here].y - innerHeight * .45;
+    if (hello === true) c.ask("hello"); else c.prompt = ["map"];
+    if (hello === true && !state.told.map) { await wait(1900); await c.teach("map", () => [{ vi: "g-go", el: go, act: () => go.click() }]); }
+  };
+  let turnT; addEventListener("resize", () => { clearTimeout(turnT); turnT = setTimeout(() => { if (cur && cur.root.matches(".map") && !cur.teaching) app.map(); }, 250); });
+
+  /* ---------- Một lượt chơi gồm nhiều câu hỏi ---------- */
+  // plan: [[kiểu, mức], …]. onEnd(số sao, số câu đúng ngay)
+  async function run(plan, tone, onEnd, onBack) {
+    const stage = h("section.stage"), foot = h("footer.foot"), marks = plan.map(() => h("i")), rider = h("span.rider", {}, calf());
+    const ruler = h("div.ruler", { "aria-hidden": "true", style: { "--n": plan.length } }, marks, rider);
+    const c = app.screen(h("main.play." + tone, {}, h("header.top", {}, app.backBtn(), ruler, app.hearBtn(), app.helpBtn()), stage, foot), onBack);
+    app.music(false);
+    Object.assign(c, { stage, foot });
+    const used = new Set(); let good = 0;
+    for (let i = 0; i < plan.length; i++) {
+      const [act, p] = plan[i], A = Acts[act];
+      let q; for (let t = 0; t < 12; t++) { q = A.make(p); if (!used.has(act + q.key)) break; }
+      used.add(act + q.key);
+      stage.className = "stage a-" + act; stage.replaceChildren(); foot.className = "foot"; foot.replaceChildren(); foot.style.cssText = "";
+      ruler.style.setProperty("--at", i);
+      c.act = act; c.q = q; c.round = i; c.help = null;
+      const r = await A.play(c, q);
+      if (!c.alive) return;
+      if (act !== "trace") Store.note(state, act, r.ok); else Store.note(state, act, true);
+      if (r.ok) good++;
+      app.save();
+      marks[i].className = "on"; ruler.style.setProperty("--at", i + 1);
+      foot.classList.add("over");
+      const cheer = r.quiet && !r.ok ? null : pick(["yes1", "yes2", "yes3", "yes4", "yes5"]);
+      if (r.quiet) { await talk(cheer, 100); if (c.alive && r.after) await r.after(); if (c.alive) await talk(...r.say); }
+      else await Promise.all([talk(cheer, 120, ...r.say), r.after && r.after()]);
+      if (!c.alive) return;
+      await wait(420);
+      if (!c.alive) return;
+    }
+    const miss = plan.length - good;
+    onEnd(miss <= 1 ? 3 : good >= plan.length / 2 ? 2 : 1, good);
+  }
+
+  // Câu ôn: ưu tiên kiểu bài bé hay sai trong những chặng đã qua.
+  function reviewItem(before) {
+    const past = STATIONS.slice(0, before).flat();
+    const weight = ([a]) => { const s = Store.score(state, a); return (s == null ? .7 : s) + Math.random() * .5; };
+    return past.map(x => [x, weight(x)]).sort((a, b) => a[1] - b[1])[0][0];
+  }
+  app.station = i => {
+    const spec = STATIONS[i], n = i < 3 ? 6 : 5, plan = range(0, n - 1).map(k => spec[Math.floor(k * spec.length / n)]);
+    if (i >= 3) plan.push(reviewItem(i));
+    run(plan, "l" + (Math.floor(i / 6) + 1), stars => {
+      state.stations[i] = Math.max(state.stations[i] || 0, stars);
+      app.result({ stars, again: () => app.station(i), next: i + 1 < STATIONS.length ? () => app.station(i + 1) : app.map });
+    }, app.map);
+  };
+  app.review = () => run(range(1, 6).map(() => reviewItem(STATIONS.length)), "l" + int(1, 5), stars => app.result({ stars, again: app.review, next: null }), app.map);
+  app.play = act => {
+    const lv = Acts[act].lv, k = state.skill[act] = state.skill[act] || { lv: 0, last: [] }, at = Math.min(k.lv, lv.length - 1);
+    run(range(1, 5).map(() => [act, lv[at]]), "l" + (Object.keys(Acts).indexOf(act) % 5 + 1), stars => {
+      k.lv = Math.max(0, Math.min(lv.length - 1, at + (stars === 3 ? 1 : stars === 1 ? -1 : 0)));
+      app.result({ stars, again: () => app.play(act), next: null, home: app.games });
+    }, app.games);
+  };
+
+  /* ---------- Kết quả: sao rơi vào khay mười ô, đầy khay thì có trứng ---------- */
+  function confetti(el) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    range(1, 26).forEach(i => { const e = h(`i.bit.c${i % 5}`, { style: { left: int(4, 96) + "%", "--d": Math.random() * .7 + "s", "--x": int(-60, 60) + "px" } }); el.append(e); setTimeout(() => e.remove(), 3600); });
+  }
+  app.result = async ({ stars, say, note, again, next, home = app.map }) => {
+    const before = state.stars % 10, crossed = before + stars >= 10;
+    state.stars += stars; app.save(); app.music(true);
+    const tray = starTray(before), cells = [...tray.children];
+    const late = Store.tired(state), pend = Math.floor(state.stars / 10) > state.friends.length;
+    const more = pend ? app.hatch : late ? app.sleep : next || again;
+    const btns = h("div.ends", {}, h("button.round.mid", { "aria-label": "Về", onclick: () => { fx("tap"); home(); } }, icon("back")), h("button.go", { "aria-label": pend ? "Mở trứng" : "Đi tiếp", onclick: () => { fx("star"); more(); } }, pend ? pic("egg") : icon("next")), next && !pend && !late ? h("button.round.mid.redo", { "aria-label": "Chơi lại", onclick: () => { fx("tap"); again(); } }, icon("again")) : null);
+    const c = app.screen(h("main.result", {}, h("div.three", {}, range(1, 3).map(i => h("span.star" + (i <= stars ? ".on" : ""), {}, pic("star")))), calf("happy"), note ? h("p", {}, note) : null, h("div.traybox", {}, tray, pic("egg")), btns), home);
+    c.stars = stars;
+    fx("star"); confetti(c.root);
+    c.prompt = say || ["stars" + stars];
+    const said = talk(300, ...c.prompt);
+    for (let i = 0; i < stars && before + i < 10; i++) { await wait(420); if (!c.alive) return; cells[before + i].classList.add("on", "new"); fx("count", before + i + 1); }
+    if (crossed) { tray.classList.add("full"); }
+    if (await said && c.alive && pend) c.ask("egg"); else if (c.alive && !pend && !say) talk(250, "togo" + (10 - state.stars % 10 > 9 ? 9 : 10 - state.stars % 10));
+  };
+
+  /* ---------- Trứng nở ---------- */
+  app.hatch = async () => {
+    const F = root.FRIENDS, id = F.find(f => !state.friends.includes(f)) || pick(F);
+    let taps = 0;
+    const crack = h("span.crack", { html: '<svg viewBox="0 0 100 100"><path d="M50 8l-7 15 11 9-9 12"/><path d="M45 44l14 8-10 12 12 9"/><path d="M12 56l13-6 9 11 11-6M88 52l-13 5-8-8-8 3"/></svg>' });
+    const egg = h("button.bigegg", { "aria-label": "Chạm cho trứng nở" }, pic("egg"), crack), c = app.screen(h("main.hatch", {}, egg), app.map);
+    c.ask("hatch");
+    let hit = 0;
+    const knock = async () => {
+      if (Date.now() - hit < 220) return; hit = Date.now();
+      taps++; fx("crack"); egg.dataset.taps = taps; egg.classList.remove("rock"); void egg.offsetWidth; egg.classList.add("rock");
+      if (taps !== 3) return;
+      state.friends.push(id); app.save();
+      egg.disabled = true; await wait(350); if (!c.alive) return;
+      egg.remove(); confetti(c.root); fx("star");
+      const go = h("button.go", { "aria-label": "Về trại", onclick: () => { fx("star"); app.farm(); } }, icon("next"));
+      c.root.append(h("div.newborn", {}, pic("f-" + id)), h("p.name", {}, root.LINES["f-" + id].replace("!", "")), go);
+      c.ask("newfriend", 200, "f-" + id);
+    };
+    root.Core.tap(egg, knock);
+  };
+
+  /* ---------- Trại ---------- */
+  app.farm = () => {
+    const n = state.friends.length, pend = Math.floor(state.stars / 10) > n;
+    const pals = state.friends.map((f, i) => { const e = h("button.pal", { "aria-label": root.LINES["f-" + f].replace("!", ""), style: { "--y": (i * 37 % 23) - 11 + "%", "--w": -(i * 7 % 30) / 10 + "s" }, onclick: () => { e.classList.remove("hop"); void e.offsetWidth; e.classList.add("hop"); fx("hop"); talk("f-" + f); } }, pic("f-" + f)); return e; });
+    const field = h("div.field", {}, pals);
+    const c = app.screen(h("main.farm", {}, h("header.top", {}, app.backBtn(), h("h1", {}, "Trại của Bô"), n ? h("button.countall", { onclick: () => all() }, h("b.num", {}, "1 2 3")) : null, app.hearBtn()),
+      h("div.hills", { "aria-hidden": "true" }, pic("tree"), pic("ui-farm"), pic("pine")), field,
+      h("div.farmfoot", {}, h("div.farmbo", {}, calf()), h("div.traybox", {}, starTray(pend ? 10 : undefined), pic("egg")), pend ? h("button.go", { "aria-label": "Mở trứng", onclick: () => app.hatch() }, pic("egg")) : null)), app.map);
+    if (n) fit(field, n, { max: 170, gap: 12 });
+    async function all() {
+      fx("tap"); pals.forEach(e => { delete e.dataset.n; });
+      if (!await talk("farmcount")) return;
+      for (let i = 0; i < n; i++) { if (!c.alive) return; pals[i].dataset.n = i + 1; pals[i].classList.remove("hop"); void pals[i].offsetWidth; pals[i].classList.add("hop"); fx("count", i + 1); if (!await talk("n" + (i + 1))) return; }
+      if (n <= 24) talk("friends" + n);
+    }
+    c.ask(...(n ? ["farm"] : ["farmempty"]));
+  };
+
+  /* ---------- Phòng trò chơi ---------- */
+  app.games = () => {
+    const card = (id, name, icn, lv, max, go) => h("button.card.g-" + id, { onclick: () => { fx("star"); go(); } }, h("span.face", {}, icn), h("b", {}, name), max ? h("span.lv", { "aria-label": `Mức ${lv + 1} trên ${max}` }, range(0, max - 1).map(i => h("i" + (i <= lv ? ".on" : "")))) : null);
+    const c = app.screen(h("main.games", {}, h("header.top", {}, app.backBtn(), h("h1", {}, "Trò chơi"), app.hearBtn()), h("div.cards", {},
+      card("sky", "Nhảy mây", calf(), 0, 0, () => root.Sky.play(app)),
+      Object.entries(Acts).map(([id, A]) => card(id, A.name, A.icon ? A.icon() : pic(A.pic), Math.min((state.skill[id] || { lv: 0 }).lv, A.lv.length - 1), A.lv.length, () => app.play(id))))), app.map);
+    app.music(true); c.ask("games");
+  };
+
+  /* ---------- Hết giờ ---------- */
+  app.sleep = () => {
+    app.music(false);
+    const c = app.screen(h("main.night", {}, pic("moon"), calf("sleep"), h("p", {}, "Hôm nay bé chơi đủ rồi. Mai chơi tiếp nhé!"), h("button.plain", { onclick: () => root.Parents.gate(app) }, "Bố mẹ cho chơi thêm")), app.sleep);
+    c.ask("sleep");
+  };
+
+  setInterval(() => { if (started && !document.hidden && cur && !cur.root.matches(".night, .parents, .gate")) { Store.addSeconds(state, 5); app.save(); } }, 5000);
+  addEventListener("pagehide", () => app.save());
+  document.addEventListener("contextmenu", e => e.preventDefault());
+  document.addEventListener("dblclick", e => e.preventDefault());
+
+  root.App = app;
+  app.welcome();
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => { /* không sao, chỉ là chưa chơi được khi mất mạng */ });
+})(window);

@@ -1,0 +1,106 @@
+"""Bé máy chơi thử: đủ 30 chặng, mọi trò ở mọi mức, trả lời đúng lẫn sai, nhảy mây, trứng nở, chỉ cách chơi lần đầu.
+Chạy: python tests/play.py chang|tro|khac|chi [webkit]     (webkit: nhân của Safari trên iPad, iPhone)
+Bốn phần độc lập, mở bốn cửa sổ chạy cùng lúc cho nhanh. Phần tro và chi chia đôi được: tro 1, tro 2, chi 1, chi 2 (nên chia khi thử bằng webkit)."""
+import asyncio, sys, time
+from playwright.async_api import async_playwright
+from kit import BOT, FAST, ROOT, SIZES, TOLD, serve
+
+bad, said = [], set()
+async def boot(b, url, size, extra=None, told=True):
+    cx = await b.new_context(viewport=dict(width=size[0], height=size[1]), has_touch=True, service_workers="block")
+    pg = await cx.new_page(); pg.tag = ""; pg.set_default_timeout(9000)
+    pg.on("pageerror", lambda e: bad.append(f"{pg.tag}: lỗi {e} {(e.stack or '')[:300]}")); pg.on("crash", lambda *_: bad.append(f"{pg.tag}: trang sập"))
+    pg.on("response", lambda r: r.status >= 400 and bad.append(f"{pg.tag}: thiếu file {r.url}"))
+    await pg.add_init_script(FAST); await pg.goto(url)
+    if told: await pg.evaluate(TOLD, extra or {}); await pg.reload()
+    await pg.evaluate("document.querySelector('.go.big').click()"); return pg
+
+async def finish(pg, tag, wrong=False):
+    """Chơi tới màn kết quả."""
+    pg.tag = tag; end = time.time() + 15
+    while time.time() < end:
+        if await pg.evaluate("!!document.querySelector('main.result')"):
+            said.update(await pg.evaluate("SAID.splice(0)")); return await pg.evaluate("App.cur.stars")
+        if await pg.evaluate("!!(App.cur.q && App.cur.stage)"): await pg.evaluate(BOT, wrong)
+        await pg.wait_for_timeout(25)
+    bad.append(f"{tag}: kẹt ở câu {await pg.evaluate('App.cur.round')} ({await pg.evaluate('App.cur.act')}) {await pg.evaluate('JSON.stringify(App.cur.q)')}")
+
+async def stations(b, url, k, n):
+    pg = await boot(b, url, list(SIZES.values())[k % 5], {"settings": {"limit": 0, "music": False, "slow": False, "open": True}})
+    for i in range(k, 30, n):
+        await pg.evaluate(f"App.station({i})"); s = await finish(pg, f"chặng {i + 1}")
+        if s is not None and s != 3: bad.append(f"chặng {i + 1}: đúng hết mà được {s} sao")
+        if not await pg.evaluate(f"{i} in App.state.stations"): bad.append(f"chặng {i + 1}: không lưu")
+
+async def games(b, url, k, n):
+    pg = await boot(b, url, list(SIZES.values())[(k + 2) % 5])
+    acts = await pg.evaluate("Object.keys(Acts)")
+    half = [a for a in sys.argv if a in ("1", "2")]; acts = acts[:8] if half == ["1"] else acts[8:] if half == ["2"] else acts
+    acts = [a for a in acts if a in sys.argv] or acts  # hoặc chỉ đúng vài trò: tro sign bridge
+    for a in acts[k::n]:
+        for lv in range(await pg.evaluate(f"Acts['{a}'].lv.length")):
+            await pg.evaluate(f"App.state.skill['{a}'] = {{ lv: {lv}, last: [] }}; App.play('{a}')"); wrong = lv % 2 == 1
+            s = await finish(pg, f"{a} mức {lv + 1}" + (" sai trước" if wrong else ""), wrong)
+            if wrong and a != "trace" and s == 3 and a != "build": bad.append(f"{a}: sai mọi câu mà vẫn 3 sao")
+
+async def rest(b, url):
+    # nhảy mây tới 25 rồi sai ba lần; trứng nở; trại
+    pg = await boot(b, url, SIZES["ipad-doc"], {"stars": 8, "stations": {str(i): 3 for i in range(24)}}); pg.tag = "nhảy mây"
+    await pg.evaluate("void Sky.play(App)")
+    for i in range(25):
+        await pg.wait_for_function(f"document.querySelector('.sky-score').textContent === '{i}' && App.cur.answer && [...document.querySelectorAll('.cloud[data-v]:not(:disabled)')].length === 3", timeout=6000)
+        await pg.evaluate("document.querySelector(`.cloud[data-v=\"${App.cur.answer}\"]:not(:disabled)`).click()")
+    await pg.wait_for_function("document.querySelector('.sky-score').textContent === '25' && App.cur.answer && [...document.querySelectorAll('.cloud[data-v]:not(:disabled)')].length === 3")
+    await pg.evaluate("(async () => { for (let r = 0; r < 3; r++) { const e = [...document.querySelectorAll('.cloud[data-v]:not(:disabled)')].find(e => +e.dataset.v !== App.cur.answer); if (e) e.click(); if (r === 1) { document.querySelector(`.cloud[data-v=\"${App.cur.answer}\"]:not(:disabled)`).click(); await new Promise(r => setTimeout(r, 16000)); } } })()")
+    await pg.wait_for_selector("main.result", timeout=9000)
+    if await pg.evaluate("App.state.best") != 26: bad.append("nhảy mây: kỷ lục sai " + str(await pg.evaluate("App.state.best")))
+    pg.tag = "trứng"; await pg.click(".ends .go", force=True)
+    for _ in range(3): await pg.locator(".bigegg").dispatch_event("pointerdown"); await pg.wait_for_timeout(260)
+    await pg.wait_for_selector(".newborn"); await pg.click(".hatch .go"); await pg.wait_for_selector(".pal")
+    await pg.click(".countall"); await pg.wait_for_timeout(400)
+    if await pg.evaluate("App.state.friends.length") != 1: bad.append("trứng: chưa có bạn mới")
+    said.update(await pg.evaluate("SAID.splice(0)"))
+    # hết giờ, cổng bố mẹ, thêm bé, xóa bé
+    pg.tag = "bố mẹ"; await pg.evaluate("App.state.settings.limit = 10; Core.Store.addSeconds(App.state, 700); App.map()"); await pg.click(".night .plain")
+    a, b2 = [int(x) for x in (await pg.locator(".gate .eq .num").all_inner_texts())[:2]]
+    for d in str(a * b2): await pg.click(f".keys button[aria-label='{d}']")
+    await pg.wait_for_selector(".sheet"); await pg.click("text=Thêm bé")
+    if await pg.evaluate("App.state.stars + App.kid.id") != 2: bad.append("bố mẹ: bé mới không trống")
+    await pg.click(".warn"); await pg.click(".warn")
+    if await pg.evaluate("App.kid.id + '/' + Core.Store.kids.list.length + '/' + App.state.friends.length") != "1/1/1": bad.append("bố mẹ: xóa bé sai")
+    await pg.click("text=Cho chơi thêm"); await pg.wait_for_selector("main.map")
+
+async def guides(b, url):
+    """Lần đầu vào mỗi trò: chạm đúng chỗ bàn tay chỉ cho tới khi hết hướng dẫn, rồi chơi tiếp bình thường."""
+    pg = await boot(b, url, SIZES["iphone"], told=False); pg.tag = "chỉ cách chơi"
+    await pg.wait_for_selector(".coach"); await pg.wait_for_timeout(150)
+    async def follow(name, stop):
+        end = time.time() + 12
+        while time.time() < end:
+            if await pg.evaluate(stop): return
+            r = await pg.evaluate("(() => { const e = document.querySelector('.coach-hole'), w = document.querySelector('.coach-words'); if (!e) return null; const r = e.getBoundingClientRect(), t = w.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, t.top < 0 || t.bottom > innerHeight || !w.textContent] })()")
+            if r:
+                if r[2]: bad.append(f"chỉ {name}: lời dặn trống hoặc ra ngoài màn hình")
+                await pg.mouse.click(r[0], r[1])
+            await pg.wait_for_timeout(70)
+        bad.append(f"chỉ {name}: không xong")
+    await follow("bản đồ", "!!document.querySelector('.play')")
+    acts = await pg.evaluate("Object.keys(Acts)"); half = [a for a in sys.argv if a in ("1", "2")]
+    for a in acts[:8] if half == ["1"] else acts[8:] if half == ["2"] else acts:
+        await pg.evaluate(f"App.play('{a}')"); await follow(a, f"!!App.state.told['{a}'] && !App.cur.teaching")
+        if await finish(pg, "sau khi chỉ " + a) is None: return
+    await pg.evaluate("void Sky.play(App)"); await follow("nhảy mây", "!!App.state.told.sky")
+
+async def main():
+    t = time.time(); url = serve(); kind = "webkit" if "webkit" in sys.argv else "chrome"
+    async with async_playwright() as p:
+        b = await (p.webkit.launch() if kind == "webkit" else p.chromium.launch(channel="chrome"))
+        part = next((a for a in sys.argv[1:] if a in ("chang", "tro", "khac", "chi")), "chang")
+        jobs = {"chang": lambda: [stations(b, url, k, 3) for k in range(3)], "tro": lambda: [games(b, url, k, 3) for k in range(3)], "khac": lambda: [rest(b, url)], "chi": lambda: [guides(b, url)]}[part]()
+        for r in await asyncio.gather(*jobs, return_exceptions=True):
+            if isinstance(r, Exception): bad.append("bài thử dừng giữa chừng: " + str(r)[:400])
+    lost = [s for s in said if not (ROOT / "audio" / f"{s}.mp3").exists()]
+    if lost: bad.append("câu chưa có tiếng: " + ", ".join(lost))
+    print(part, kind, len(said), "câu đã đọc,", round(time.time() - t), "giây.", "Không có lỗi" if not bad else f"{len(bad)} lỗi:"); print("\n".join(dict.fromkeys(bad)))
+    sys.exit(bool(bad))
+asyncio.run(main())
