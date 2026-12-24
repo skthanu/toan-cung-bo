@@ -92,7 +92,7 @@
     /* Mở màn */
     app.music(true, "battle");
     gauge.replaceChildren(h("b.gname", {}, M[k].name));
-    const card = h("div.enter", {}, h("div.stripe"), monster(k), h("b", {}, M[k].name)); c.root.append(card);
+    const card = h("div.entrance", {}, h("div.stripe"), monster(k), h("b", {}, M[k].name)); c.root.append(card);
     c.prompt = ["wave"]; fx("roar");
     await Promise.all([talk(250, k || count(st) ? null : "hero", "m" + k), wait(1900)]); if (!c.alive) return;
     card.classList.add("out"); await wait(350); card.remove(); if (!c.alive) return;
