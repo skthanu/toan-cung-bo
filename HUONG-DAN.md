@@ -42,10 +42,10 @@ Các chặng 5–27 cũng có thêm dạng mới xen vào: giống hình gì, �
 
 - **Câu ôn**: từ chặng 4, câu cuối là một bài đã học, ưu tiên phần bé hay sai. Đi hết bản đồ thì nút đỏ thành ôn tập trộn.
 - **Khi bé sai**: không trừ điểm, Bô cùng bé đếm lại rồi cho chọn tiếp. Sai hai lần thì ô đúng sáng lên. Ở bài 5–6 tuổi, sai lần đầu hiện hình chấm tròn để bé đếm.
-- **Trò chơi**: 38 trò cho bé 5–6 tuổi, 24 trò cho bé 3–4 tuổi, xếp theo nhóm, tự lên mức khi được 3 sao, tự lùi khi còn khó. Thêm trò **Nhảy mây**: đếm lên trời (bé 5–6 tuổi thì làm tính), càng cao càng khó, có kỷ lục.
-- **Siêu Bô đánh quái vật** (bé 5–6 tuổi): 16 quái vật ăn số, khó dần tới số có hai chữ số. Mỗi trận ba đoạn: bắn lính mang số đúng, đánh trùm bằng phép tính và phá khiên bằng hai số cộng lại, rồi bấm nhanh 10 lần để ra siêu chiêu. Không có thua, sai chỉ bớt sao. Quái vật thua thì ngoan và vào sổ; đủ 2, 5, 8 bạn thì có tia sét, lửa, cầu vồng. Trên bản đồ, cứ ba chặng có một quái vật chắn đường (chặng 3, 6, 9 … 48).
+- **Trò chơi**: 38 trò cho bé 5–6 tuổi, 24 trò cho bé 3–4 tuổi, xếp theo nhóm. **Học rồi mới chơi**: bé học dạng nào trên bản đồ thì trò đó mới mở, và trong trò chỉ ra các mức bé đã học; được 3 sao thì lên mức, khó thì lùi. Học xong một chặng, trò vừa mở hiện ngay ở màn thưởng. Chạm trò còn khóa thì Bô nói chặng nào mở, chặng đó tới được rồi thì dẫn bé vào học. Thêm trò **Nhảy mây**: đếm lên trời (bé 5–6 tuổi thì làm tính), càng cao càng khó, có kỷ lục; mở từ chặng 11 (bé nhỏ) hoặc chặng 1 (bé lớn), cũng chỉ hỏi phần đã học.
+- **Siêu Bô đánh quái vật** (bé 5–6 tuổi): 16 quái vật ăn số, khó dần tới số có hai chữ số. Mỗi trận ba đoạn: bắn lính mang số đúng, đánh trùm bằng phép tính và phá khiên bằng hai số cộng lại, rồi bấm nhanh 10 lần để ra siêu chiêu. Không có thua, sai chỉ bớt sao. Quái vật thua thì ngoan và vào sổ; đủ 2, 5, 8 bạn thì có tia sét, lửa, cầu vồng. Bé đi tới chặng của con nào mới đánh được con đó. Trên bản đồ, cứ ba chặng có một quái vật chắn đường (chặng 3, 6, 9 … 48).
 - **Trại của Bô**: đủ 10 ngôi sao (một khay hai hàng năm) thì trứng nở ra một con vật. Có 24 con; bấm nút 1 2 3 để đếm cả trại.
-- **Bố mẹ** (góc trên bên trái, phải bấm đúng một phép nhân): bé vững phần nào, gợi ý chơi ở nhà, số phút mỗi ngày, giới hạn giờ (mặc định 20 phút), nhạc, Bô nói chậm, mở hết các chặng, hồ sơ riêng tối đa 6 bé.
+- **Bố mẹ** (góc trên bên trái, phải bấm đúng một phép nhân): bé vững phần nào, gợi ý chơi ở nhà, số phút mỗi ngày, giới hạn giờ (mặc định 20 phút), nhạc, Bô nói chậm, mở hết chặng và trò chơi (mặc định tắt), hồ sơ riêng tối đa 6 bé.
 
 Mọi thứ bé làm chỉ lưu trong máy đang dùng, không gửi đi đâu.
 
@@ -64,7 +64,7 @@ Mọi thứ bé làm chỉ lưu trong máy đang dùng, không gửi đi đâu.
 ## Sửa và đưa bản mới lên
 
 1. Đổi hoặc thêm lời: sửa `tools/make_voice.py` rồi chạy `python tools/make_voice.py <file giọng .onnx>`. Thêm hình: `tools/get_pictures.py`.
-2. Kiểm thử (cần `pip install playwright`): `python tests/play.py chang`, `tro`, `khac`, `chi`, `bo`; `python tests/look.py <thư mục ảnh>` rồi mở ảnh ra xem; `python tests/real.py`; `python tests/dapan.py` và `python tests/dapan.py moi` đọc đề trên màn hình rồi tự tính lại để soát đáp án. Thêm chữ `webkit` để thử bằng nhân Safari.
+2. Kiểm thử (cần `pip install playwright`): `python tests/play.py chang`, `tro`, `khac`, `chi`, `bo`, `khoa` (đi từ chặng 1 tới hết, soát trò nào mở lúc nào); `python tests/look.py <thư mục ảnh>` rồi mở ảnh ra xem; `python tests/real.py`; `python tests/dapan.py` và `python tests/dapan.py moi` đọc đề trên màn hình rồi tự tính lại để soát đáp án. Thêm chữ `webkit` để thử bằng nhân Safari.
 3. Chạy `python tools/pack.py` để máy của bé biết có bản mới.
 
 ## Nguồn

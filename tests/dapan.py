@@ -100,7 +100,7 @@ async def main():
             pg = await b.new_page(viewport=dict(width=390, height=844)); await pg.add_init_script(FAST); await pg.goto(url); await pg.evaluate(TOLD, {}); await pg.reload(); await pg.evaluate("document.querySelector('.go.big').click()")
             for lv in range(await pg.evaluate(f"Acts.{act}.lv.length")):
                 for _ in range(25):
-                    await pg.evaluate(f"App.state.skill.{act} = {{ lv: {lv}, last: [] }}; App.play('{act}')")
+                    await pg.evaluate(f"App.state.skill.{act} = {{ at: {lv}, last: [] }}; App.play('{act}')")
                     await pg.wait_for_function("App.cur.answer !== undefined && App.cur.stage.childElementCount")
                     d = await pg.evaluate("""() => { const c = App.cur, S = c.stage, q = c.q, t = e => [...e.querySelectorAll('.num, i')].map(x => x.textContent).join(' ');
                       return { ans: c.answer, ask: (c.prompt || []).map(i => LINES[i]).filter(Boolean), line: S.querySelector('.line') && t(S.querySelector('.line.now') || S.querySelector('.line')), lines: [...S.querySelectorAll('.line')].map(t), roof: S.querySelector('.roof') && +S.querySelector('.roof').textContent, sums: [...S.querySelectorAll('.sum, .tag')].map(t), list: [...S.querySelectorAll('.ringed')].map(e => +e.dataset.v), foot: [...c.foot.querySelectorAll('.card6')].map(e => +e.dataset.v), col: S.querySelector('.column') && [...S.querySelectorAll('.column > *')].map(e => e.textContent), q, more: (MORE)(S, c) }; }""".replace("MORE", MORE))

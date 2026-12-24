@@ -8,7 +8,7 @@ from kit import SIZES, TOLD, serve
 ARGS = sys.argv[1:]; OUT = Path(ARGS[0]); OUT.mkdir(parents=True, exist_ok=True)
 PICK = [a for a in ARGS[1:] if a in SIZES] or list(SIZES)
 Q = lambda act, q: f"(() => {{ const A = Acts['{act}'], m = A.make; A.make = () => ({q}); App.play('{act}'); A.make = m; }})()"
-D = lambda lv: f"App.state.skill.dots = {{ lv: {lv}, last: [] }}; App.play('dots')"
+D = lambda lv: f"App.state.skill.dots = {{ at: {lv}, last: [] }}; App.play('dots')"
 SCREENS = {
     "chao": "App.welcome()", "tuoi": "App.askAge()", "haibe": "Core.Store.kids.list.length < 2 && Core.Store.kids.list.push({ id: 2, name: 'Bông', pic: 'f-rabbit', age: 3 }); Parents.open(App); document.querySelector('.person').scrollIntoView({ block: 'center' })", "bando": "App.map()", "trochoi": "App.games()", "trai": "App.farm()", "ketqua": "App.result({ stars: 3, again() {}, next() {} })", "trung": "App.hatch()", "cong": "Parents.gate(App)", "bome": "Parents.open(App)", "nghi": "App.sleep()",
     "dem": Q("count", "{ n: 10, id: 'duck', max: 10, key: 1 }"), "choan": Q("feed", "{ n: 7, id: 'banana', key: 1 }"), "viet": Q("trace", "{ n: 5, key: 1 }"), "viet10": Q("trace", "{ n: 10, key: 1 }"), "bongbong": Q("pop", "{ n: 7, lo: 0, max: 9, dots: true, key: 1 }"),

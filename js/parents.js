@@ -45,7 +45,7 @@
         h("div.row", {}, h("span", {}, h("b", {}, "Mỗi ngày chơi tối đa"), h("small", {}, `Hôm nay đã chơi ${min} phút.`)), h("select", { "aria-label": "Mỗi ngày chơi tối đa", onchange: e => { S.limit = +e.target.value; app.save(); redraw(); } }, [10, 15, 20, 30, 45, 0].map(m => h("option", { value: m, selected: S.limit === m }, m ? m + " phút" : "Không giới hạn")))),
         S.limit ? h("button.plain", { onclick: () => { Store.more(st, 10); app.save(); fx("star"); app.map(); } }, "Cho chơi thêm 10 phút") : null),
       h("section", {}, h("h2", {}, "Cài đặt"),
-        toggle("music", "Nhạc nền", "Tự nhỏ lại khi Bô nói."), toggle("slow", "Bô nói chậm", "Cho bé mới làm quen."), toggle("open", "Mở hết các chặng", "Dùng khi bé đã biết phần đầu, muốn vào thẳng phần sau.")),
+        toggle("music", "Nhạc nền", "Tự nhỏ lại khi Bô nói."), toggle("slow", "Bô nói chậm", "Cho bé mới làm quen."), toggle("open", "Mở hết chặng và trò chơi", "Tắt: bé học tới đâu thì trò chơi mở tới đó. Bật khi muốn cho bé vào thẳng phần sau.")),
       h("section.about", {}, h("p", {}, "Mọi thứ lưu trong máy này, không gửi đi đâu. Hình: Fluent Emoji của Microsoft (MIT). Giọng: Piper VAIS-1000 (CC BY 4.0). Chữ: Grandstander, Andika (OFL)."))
     )), app.map);
   }

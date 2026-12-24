@@ -3,24 +3,26 @@
   const { h, pic, wait, int, pick, range, shuffle, tap } = root.Core;
   const { talk, fx } = root.Sound;
   const { calf } = root.Bo;
-  const { num, near, sum, value } = root.ActKit;
+  const { num, near, sum, value, askOf } = root.ActKit;
   const COLS = [18, 50, 82], ROW = 42, PERCH = 82;
   const PASS = { 4: "sun", 9: "rainbow", 14: "butterfly", 19: "moon", 24: "planet", 29: "rocket", 34: "f-whale", 39: "f-unicorn", 44: "f-dragon" };
 
-  // Mười mây đầu là đếm 1 đến 10; sau đó trộn các kiểu, phép tính chỉ hỏi khi bé đã học tới.
+  // Nhảy mây mở sau chặng dạy đếm tiếp tới 10 (bé 3–4 tuổi) hoặc chặng cộng đầu tiên (bé 5–6 tuổi)
+  const opensAt = st => st.track ? 0 : 10;
+  // Mười mây đầu là đếm 1 đến 10; sau đó trộn các kiểu. Chỉ hỏi những gì bé đã học trên bản đồ.
   function ask(at, st) {
     if (st.track) { // cấp lớp 1: tính ngay từ mây đầu tiên
-      const max = Math.min(10, 5 + (at >> 1));
-      if (at > 5 && Math.random() < .3) { const t = int(5, 10), a = int(1, t - 1); return { n: t - a, board: [num(a), h("i", {}, "+"), num("?"), h("i", {}, "="), num(t)], say: [`fill-${a}-${t}`], hi: 10 }; }
-      const s = sum({ op: at < 3 ? "+" : "+-", max, teen: at > 11, mix: true, carry: at > 17 });
-      return { n: value(s), board: [num(s[0]), h("i", {}, s[1]), num(s[2])], say: [`${s[1] === "+" ? "addq" : "subq"}-${s[0]}-${s[2]}`], hi: s[0] > 10 || value(s) > 10 ? 20 : 10 };
+      const all = st.settings.open, tells = all ? root.Acts.calc.lv : root.App.lessons("calc"), p = tells.length ? tells[Math.min(tells.length - 1, at >> 2)] : { op: "+", max: 7 };
+      if (at > 5 && (all || root.App.ready("fill")) && Math.random() < .3) { const t = int(5, all || 10 in st.stations1 ? 10 : 7), a = int(1, t - 1); return { n: t - a, board: [num(a), h("i", {}, "+"), num("?"), h("i", {}, "="), num(t)], say: [`fill-${a}-${t}`], hi: 10 }; }
+      const s = sum(p);
+      return { n: value(s), board: [num(s[0]), h("i", {}, s[1]), num(s[2])], say: askOf(s), hi: Math.max(s[0], value(s)) > 20 ? 99 : s[0] > 10 || value(s) > 10 ? 20 : 10 };
     }
     if (at < 10) return { n: at + 1, board: at ? [...range(Math.max(1, at - 1), at).map(num), num("?")] : [num("?")], say: at < 3 ? ["skynext"] : [], hi: 10 };
-    const learned = Object.keys(st.stations).length, kinds = ["next", "stars"];
-    if (learned >= 19 || (st.skill.add && st.skill.add.lv > 0)) kinds.push("add", "add");
-    if (learned >= 21 || (st.skill.sub && st.skill.sub.lv > 0)) kinds.push("sub", "sub");
+    const has = i => st.settings.open || i in st.stations, kinds = ["next", "stars"];
+    if (has(18)) kinds.push("add", "add");
+    if (has(20)) kinds.push("sub", "sub");
     const k = pick(kinds);
-    if (k === "next") { const a = int(1, at < 18 ? 8 : 17); return { n: a + 2, board: [num(a), num(a + 1), num("?")], say: ["skynext"], hi: 20 }; }
+    if (k === "next") { const a = int(1, at < 18 || !has(25) ? 8 : 17); return { n: a + 2, board: [num(a), num(a + 1), num("?")], say: ["skynext"], hi: 20 }; }
     if (k === "stars") { const n = int(3, 9); return { n, board: [h("span.few", {}, range(1, n).map(() => pic("star")))], say: ["ask-star"], hi: 10 }; }
     const t = int(3, at < 20 ? 6 : 10), a = int(1, t - 1);
     return k === "add" ? { n: t, board: [num(a), h("i", {}, "+"), num(t - a)], say: [`addq-${a}-${t - a}`], hi: 10 } : { n: t - a, board: [num(t), h("i", {}, "–"), num(a)], say: [`subq-${t}-${a}`], hi: 10 };
@@ -73,5 +75,5 @@
     app.save();
     app.result({ stars: at >= 12 ? 3 : at >= 5 ? 2 : 1, say: [best ? "skybest" : "skyend"], note: `Bô nhảy được ${at} đám mây. Cao nhất: ${st.best}.`, again: () => play(app), next: null });
   }
-  root.Sky = { play };
+  root.Sky = { opensAt, ask, play };
 })(window);

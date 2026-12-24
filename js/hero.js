@@ -188,18 +188,21 @@
     st.monsters[k] = Math.max(st.monsters[k] || 0, stars); app.save();
     const now = power(count(st)), up = now !== before;
     if (done) return done(stars, up ? { say: ["pow-" + now.id], note: `Siêu Bô có sức mạnh mới: ${now.name}!` } : { say: ["herowin"], note: isNew ? `Đã kết bạn với ${M[k].name}: ${count(st)} trên ${M.length} quái vật.` : "" });
-    const nx = k + 1 < M.length ? () => fight(app, k + 1) : null;
+    const nx = k + 1 < M.length && reached(app, k + 1) ? () => fight(app, k + 1) : null;
     app.result({ stars, say: up ? ["pow-" + now.id] : ["herowin"], note: up ? `Siêu Bô có sức mạnh mới: ${now.name}!` : isNew ? `Đã kết bạn với ${count(st)} trên ${M.length} quái vật.` : "", again: () => fight(app, k), next: nx, home: () => menu(app) });
   }
+
+  // Quái vật thứ k đứng ở chặng 3k + 3; bé đi tới đó mới gặp, vì đánh nó cần các bài đã học trước đó
+  const reached = (app, k) => k in app.state.monsters || app.reached(3 * k + 2);
 
   /* Sổ quái vật */
   function menu(app) {
     const st = app.state, n = count(st), next = range(0, M.length - 1).find(k => !(k in st.monsters)), pw = power(n), up = POWER.find(p => p.at > n);
-    const cards = M.map((m, k) => { const got = st.monsters[k], ok = got || k === next || st.settings.open;
-      return h("button.foecard" + (got ? ".got" : ok ? ".ready" : ".lock"), { "aria-label": ok ? m.name : "Quái vật chưa gặp", style: { "--c": m.c }, onclick: () => { if (!ok) { fx("wrong"); return talk("herolock"); } fx("star"); fight(app, k); } }, monster(k, got ? ".good" : ""), h("b", {}, ok ? m.name : "?"), got ? h("span.got3", {}, range(1, 3).map(s => h("i" + (s <= got ? ".on" : "")))) : null); });
+    const cards = M.map((m, k) => { const got = st.monsters[k], ok = reached(app, k);
+      return h("button.foecard" + (got ? ".got" : ok ? ".ready" : ".lock"), { "aria-label": ok ? m.name : "Quái vật chưa gặp", style: { "--c": m.c }, onclick: () => { if (!ok) return app.locked(3 * k + 2, "foelock"); fx("star"); fight(app, k); } }, monster(k, got ? ".good" : ""), h("b", {}, ok ? m.name : "Chặng " + (3 * k + 3)), got ? h("span.got3", {}, range(1, 3).map(s => h("i" + (s <= got ? ".on" : "")))) : null); });
     const c = app.screen(h("main.heroes.pw-" + pw.id, {}, h("header.top", {}, app.backBtn(), h("h1", {}, "Siêu Bô"), app.hearBtn()), h("div.herolist", {},
       h("div.herohead", {}, h("div.dots"), hero(), h("div", {}, h("b", {}, pw.name), h("span", {}, up ? `Kết bạn thêm ${up.at - n} quái vật để có ${up.name}.` : next === undefined ? "Cả thành phố đã bình yên!" : "Sức mạnh cao nhất!"))), h("div.foegrid", {}, cards))), app.games);
     app.music(true); c.ask("heroes");
   }
-  root.Hero = { LV, question, shieldSum, fight, menu, bossAt: i => i % 3 === 2 ? (i - 2) / 3 : -1 };
+  root.Hero = { LV, question, shieldSum, fight, menu, reached, bossAt: i => i % 3 === 2 ? (i - 2) / 3 : -1 };
 })(window);

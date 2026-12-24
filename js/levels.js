@@ -68,21 +68,21 @@
     { age: 5, name: "5–6 tuổi", pic: "pencil", note: "Cộng trừ bằng số, tính dọc, so sánh phép tính, tách số, toán đố, số đến 100, đồng hồ, ngày trong tuần, đi chợ." },
   ];
   root.STATIONS1 = [
-    [["write", { max: 7 }], ["calc", { op: "+", max: 7 }]],
-    [["bond", { max: 8, pics: true, all: true }], ["match", { op: "+", max: 8 }]],
+    [["write", { max: 7 }], ["calc", { op: "+", max: 7 }], ["where", { of: ["house", "tree", "box"], k: 4 }]],
+    [["bond", { max: 8, pics: true, all: true }], ["match", { op: "+", max: 8 }], ["looks", { of: ["circle", "square", "triangle", "rect", "oval", "star", "heart", "diamond"], k: 4 }]],
     [["mixed", { k: 3, max: 6, sum: 14 }], ["chain", { max: 10 }]],
-    [["calc", { op: "+", max: 10, zero: true }], ["bond", { max: 9, pics: true, all: true, split: true }]],
-    [["fill", { max: 7 }], ["house", { max: 7, min: 5 }], ["truth", { op: "+", max: 7 }]],
+    [["calc", { op: "+", max: 10, zero: true }], ["bond", { max: 9, pics: true, all: true, split: true }], ["box", { min: 4, max: 8 }]],
+    [["fill", { max: 7 }], ["house", { max: 7, min: 5 }], ["truth", { op: "+", max: 7 }], ["odd", { hard: true }]],
     [["calc", { op: "+", max: 10, min: 6, zero: true }], ["minmax", { max: 12, k: 5 }], ["order", { max: 10, k: 5 }]],
 
-    [["write", { max: 10, sub: true, sign: true }], ["calc", { op: "-", max: 7 }]],
+    [["write", { max: 10, sub: true, sign: true }], ["calc", { op: "-", max: 7 }], ["rank", { n: 7, ask: true }]],
     [["story", { op: "p" }], ["calc", { op: "-", max: 9, zero: true }], ["clock", {}]],
     [["match", { op: "+-", max: 10 }], ["chain", { max: 20 }]],
-    [["calc", { op: "-", max: 10, min: 6, zero: true }], ["bond", { max: 10 }], ["arrows", { k: 3, max: 10 }]],
+    [["calc", { op: "-", max: 10, min: 6, zero: true }], ["bond", { max: 10 }], ["arrows", { k: 3, max: 10 }], ["jump", { k: 4, back: true }]],
     [["fill", { max: 10, left: true }], ["house", { max: 10, min: 6 }], ["veg", { k: 1 }]],
     [["calc", { op: "+-", max: 10, min: 5, zero: true }], ["story", { op: "m" }], ["pattern", { of: ["ABAC", "AABB", "ABC"], mid: true }]],
 
-    [["sign", { max: 20, same: true }], ["expr", { op: "+", max: 9 }]],
+    [["sign", { max: 20, same: true }], ["expr", { op: "+", max: 9 }], ["build", { n: 3 }]],
     [["trio", { of: [1] }], ["pattern", { of: ["ABCB", "ABAC", "AABB"], mid: true }], ["figure", { cuts: ["two", "slash", "row", "inner"] }]],
     [["expr", { op: "+-", max: 10 }], ["order", { max: 20, k: 6, down: true }]],
     [["trio", { of: [1, 2] }], ["measure", { max: 8 }], ["fishing", { of: [10, 12, 15], max: 20, n: 7 }]],
@@ -97,7 +97,7 @@
     [["expr", { op: "+-", max: 10, two: true, teen: true }], ["column", { op: "+" }], ["story", { op: "pm" }]],
 
     [["calc", { op: "-", max: 10, teen: true }], ["column", { op: "-" }], ["next", { max: 20 }]],
-    [["column", { op: "-", big: true }], ["trio", { of: [3] }]],
+    [["column", { op: "-", big: true }], ["trio", { of: [3] }], ["odd", { shapes: true }]],
     [["fill", { max: 10, left: true, sub: true }], ["mixed", { k: 4, max: 9, sum: 26 }]],
     [["order", { max: 20, k: 6, down: true }], ["minmax", { max: 20, k: 6 }], ["measure", { max: 12, read: true }]],
     [["match", { op: "+-", max: 10, teen: true, mix: true }], ["column", { op: "-", big: true }], ["trio", { of: [2, 3] }]],

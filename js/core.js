@@ -89,7 +89,7 @@
     tired(s) { const d = today(); return s.settings.limit > 0 && (s.days[d] || 0) >= (s.settings.limit + (s.extra[d] || 0)) * 60; },
     more(s, min) { const d = today(); s.extra[d] = Math.max(0, Math.ceil((s.days[d] || 0) / 60) - s.settings.limit) + min; },
     // Ghi một câu trả lời: chỉ tính lần chạm đầu tiên, giữ 20 câu gần nhất của mỗi kỹ năng.
-    note(s, act, right) { const k = s.skill[act] = s.skill[act] || { lv: 0, last: [] }; k.last.push(right ? 1 : 0); if (k.last.length > 20) k.last.shift(); },
+    note(s, act, right) { const k = s.skill[act] = s.skill[act] || { last: [] }; k.last.push(right ? 1 : 0); if (k.last.length > 20) k.last.shift(); },
     score(s, act) { const k = s.skill[act]; return k && k.last.length ? k.last.reduce((a, b) => a + b, 0) / k.last.length : null; },
   };
 

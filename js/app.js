@@ -56,6 +56,23 @@
     h("div.ages", {}, root.AGES.map(a => h("button.age", { onclick: () => { fx("star"); app.setAge(kid, a.age); app.map(hello); } }, pic(a.pic), h("b", {}, a.name), h("span", {}, a.note)))),
     h("small", {}, "Đổi lại lúc nào cũng được trong góc Bố mẹ.")), app.welcome);
 
+  /* ---------- Học rồi mới chơi ---------- */
+  // Bài thật sự hiện ra ở chặng i (chặng có quái vật chỉ khởi động ba câu đầu)
+  const shown = i => { const s = plan()[i]; return state.track && root.Hero.bossAt(i) >= 0 ? s.slice(0, 3) : s; };
+  const distinct = list => list.filter((p, i) => list.findIndex(x => JSON.stringify(x) === JSON.stringify(p)) === i);
+  const taught = (act, ok) => distinct(plan().flatMap((_, i) => ok(i) ? shown(i).filter(x => x[0] === act).map(x => x[1]) : []));
+  // Các mức của một dạng mà bé đã học ở những chặng đã qua; chưa học thì rỗng
+  app.lessons = act => { const k = state.skill[act]; return k && k.last.length ? taught(act, i => i in passed()) : []; };
+  app.ready = act => state.settings.open || app.lessons(act).length > 0;
+  app.taughtAt = act => plan().findIndex((_, i) => shown(i).some(x => x[0] === act));
+  app.reached = i => open(i);
+  const rooms = () => root.ROOMS[state.track], allGames = () => rooms().flatMap(r => r[1]);
+  const face = id => Acts[id].icon ? Acts[id].icon() : pic(Acts[id].pic);
+  // Chạm vào trò còn khóa: nói chặng nào mở; chặng đó tới được rồi thì dẫn bé đi học luôn
+  app.locked = async (i, line = "gamelock") => { fx("wrong"); const c = cur, go = open(i); if (await talk(line + (i + 1), ...(go ? [100, "learnfirst"] : [])) && go && c.alive) app.station(i); };
+  // Chơi xong một chặng thì trò nào vừa mở
+  const gifts = was => allGames().filter(id => app.ready(id) && !was.includes(id)), nowOpen = () => allGames().filter(app.ready);
+
   /* ---------- Bản đồ ---------- */
   const nextStation = () => { return plan().findIndex((_, k) => !(k in passed())); };
   const open = i => state.settings.open || i in passed() || i === nextStation();
@@ -138,26 +155,29 @@
     const spec = plan()[i], n = state.track ? Math.max(i < 3 ? 5 : 4, spec.length) : i < 3 ? 6 : 5, // cấp lớp 1 mỗi câu có nhiều ô phải điền nên ít câu hơn
       list = range(0, n - 1).map(k => spec[Math.floor(k * spec.length / n)]);
     if (i >= 3) list.push(reviewItem(i));
-    const foe = state.track ? root.Hero.bossAt(i) : -1;
+    const foe = state.track ? root.Hero.bossAt(i) : -1, was = nowOpen();
     if (foe >= 0) { // khởi động ba câu rồi đánh quái vật
       const go = () => app.station(i), nx = i + 1 < plan().length ? () => app.station(i + 1) : app.map;
       run(spec.length > 2 ? spec.slice(0, 3) : [spec[0], spec[1], spec[0]], "l" + (Math.floor(i / 6) + 1), warm => root.Hero.fight(app, foe, { home: app.map, done: (won, more) => {
         const stars = Math.max(1, Math.round((warm + won) / 2)); passed()[i] = Math.max(passed()[i] || 0, stars);
-        app.result({ stars, ...more, again: go, next: nx }); } }));
+        app.result({ stars, ...more, gift: gifts(was), again: go, next: nx }); } }));
       return;
     }
     run(list, "l" + (Math.floor(i / 6) + 1), stars => {
       passed()[i] = Math.max(passed()[i] || 0, stars);
-      app.result({ stars, again: () => app.station(i), next: i + 1 < plan().length ? () => app.station(i + 1) : app.map });
+      app.result({ stars, gift: gifts(was), again: () => app.station(i), next: i + 1 < plan().length ? () => app.station(i + 1) : app.map });
     }, app.map);
   };
   app.review = () => run(range(1, 6).map(() => reviewItem(plan().length)), "l" + int(1, 5), stars => app.result({ stars, again: app.review, next: null }), app.map);
-  // Cấp lớp 1: các trò cũ vào thẳng mức khó nhất
-  const easy = act => state.track && !root.NEW_ACTS.includes(act) ? Acts[act].lv.length - 1 : 0;
+  // Trò chơi chỉ ra những mức bé đã học. Lần đầu vào mức học gần nhất, được 3 sao thì lên, khó quá thì lùi.
+  // Bố mẹ bật "Mở hết" thì dùng đủ các mức có sẵn của dạng bài.
+  const levels = act => state.settings.open ? Acts[act].lv : app.lessons(act), level = act => { const n = levels(act).length, k = state.skill[act]; return Math.min(k && k.at !== undefined ? k.at : state.settings.open ? 0 : n - 1, n - 1); };
   app.play = act => {
-    const lv = Acts[act].lv, k = state.skill[act] = state.skill[act] || { lv: easy(act), last: [] }, at = Math.min(k.lv, lv.length - 1);
+    if (!app.ready(act)) return app.locked(app.taughtAt(act));
+    const lv = levels(act), at = level(act), k = state.skill[act] = state.skill[act] || { last: [] };
+    k.at = at;
     run(range(1, 5).map(() => [act, lv[at]]), "l" + (Object.keys(Acts).indexOf(act) % 5 + 1), stars => {
-      k.lv = Math.max(0, Math.min(lv.length - 1, at + (stars === 3 ? 1 : stars === 1 ? -1 : 0)));
+      k.at = Math.max(0, Math.min(lv.length - 1, at + (stars === 3 ? 1 : stars === 1 ? -1 : 0)));
       app.result({ stars, again: () => app.play(act), next: null, home: app.games });
     }, app.games);
   };
@@ -167,21 +187,21 @@
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     range(1, 26).forEach(i => { const e = h(`i.bit.c${i % 5}`, { style: { left: int(4, 96) + "%", "--d": Math.random() * .7 + "s", "--x": int(-60, 60) + "px" } }); el.append(e); setTimeout(() => e.remove(), 3600); });
   }
-  app.result = async ({ stars, say, note, again, next, home = app.map }) => {
+  app.result = async ({ stars, say, note, gift = [], again, next, home = app.map }) => {
     const before = state.stars % 10, crossed = before + stars >= 10;
     state.stars += stars; app.save(); app.music(true);
     const tray = starTray(before), cells = [...tray.children];
     const late = Store.tired(state), pend = Math.floor(state.stars / 10) > state.friends.length;
     const more = pend ? app.hatch : late ? app.sleep : next || again;
     const btns = h("div.ends", {}, h("button.round.mid", { "aria-label": "Về", onclick: () => { fx("tap"); home(); } }, icon("back")), h("button.go", { "aria-label": pend ? "Mở trứng" : "Đi tiếp", onclick: () => { fx("star"); more(); } }, pend ? pic("egg") : icon("next")), next && !pend && !late ? h("button.round.mid.redo", { "aria-label": "Chơi lại", onclick: () => { fx("tap"); again(); } }, icon("again")) : null);
-    const c = app.screen(h("main.result", {}, h("div.three", {}, range(1, 3).map(i => h("span.star" + (i <= stars ? ".on" : ""), {}, pic("star")))), calf("happy"), note ? h("p", {}, note) : null, h("div.traybox", {}, tray, pic("egg")), btns), home);
+    const c = app.screen(h("main.result", {}, h("div.three", {}, range(1, 3).map(i => h("span.star" + (i <= stars ? ".on" : ""), {}, pic("star")))), calf("happy"), note ? h("p", {}, note) : null, gift.length ? h("div.gifts", {}, h("b", {}, "Mở trò mới!"), gift.slice(0, 3).map(id => h("button.card.gift", { onclick: () => { fx("star"); app.play(id); } }, h("span.face", {}, face(id)), h("b", {}, Acts[id].name)))) : null, h("div.traybox", {}, tray, pic("egg")), btns), home);
     c.stars = stars;
     fx("star"); confetti(c.root);
-    c.prompt = say || ["stars" + stars];
+    c.prompt = [...(say || ["stars" + stars]), ...(gift.length ? [150, "newgame"] : [])];
     const said = talk(300, ...c.prompt);
     for (let i = 0; i < stars && before + i < 10; i++) { await wait(420); if (!c.alive) return; cells[before + i].classList.add("on", "new"); fx("count", before + i + 1); }
     if (crossed) { tray.classList.add("full"); }
-    if (await said && c.alive && pend) c.ask("egg"); else if (c.alive && !pend && !say) talk(250, "togo" + (10 - state.stars % 10 > 9 ? 9 : 10 - state.stars % 10));
+    if (await said && c.alive && pend) c.ask("egg"); else if (c.alive && !pend && !say && !gift.length) talk(250, "togo" + (10 - state.stars % 10 > 9 ? 9 : 10 - state.stars % 10));
   };
 
   /* ---------- Trứng nở ---------- */
@@ -226,12 +246,19 @@
 
   /* ---------- Phòng trò chơi ---------- */
   app.games = () => {
-    const card = (id, name, icn, lv, max, go) => h("button.card.g-" + id, { onclick: () => { fx("star"); go(); } }, h("span.face", {}, icn), h("b", {}, name), max ? h("span.lv", { "aria-label": `Mức ${lv + 1} trên ${max}` }, range(0, max - 1).map(i => h("i" + (i <= lv ? ".on" : "")))) : null);
+    const lock = i => h("span.lock2", {}, icon("lock"), h("b", {}, "Chặng " + (i + 1)));
+    const card = (id, name, icn, ok, at, go, dots) => h("button.card.g-" + id + (ok ? "" : ".off"), { "aria-label": ok ? name : `${name}, mở ở chặng ${at + 1}`, "data-act": id, onclick: () => { if (!ok) return app.locked(at); fx("star"); go(); } }, h("span.face", {}, icn), h("b", {}, name), ok ? dots : lock(at));
+    // Chấm: đang ở mức mấy trên tổng số mức bản đồ sẽ dạy, nhiều quá thì gộp còn sáu chấm
+    const dots = id => { const all = state.settings.open ? Acts[id].lv.length : taught(id, () => true).length, n = Math.min(6, all), on = Math.ceil((level(id) + 1) / all * n), k = state.skill[id]; return [k && (k.at !== undefined || k.lv !== undefined) ? null : h("i.fresh", {}, "Mới"), h("span.lv", { "aria-label": `Mức ${level(id) + 1} trên ${all}` }, range(1, n).map(i => h("i" + (i <= on ? ".on" : ""))))]; };
+    const game = id => card(id, Acts[id].name, face(id), app.ready(id), app.taughtAt(id), () => app.play(id), app.ready(id) ? dots(id) : null);
+    const shut = allGames().filter(id => !app.ready(id)).sort((a, b) => app.taughtAt(a) - app.taughtAt(b)), some = shut.length < allGames().length, soon = shut.slice(0, 6);
+    const heroOk = root.Hero.reached(app, 0), skyAt = root.Sky.opensAt(state), skyOk = state.settings.open || skyAt in passed();
     const c = app.screen(h("main.games", {}, h("header.top", {}, app.backBtn(), h("h1", {}, "Trò chơi"), app.hearBtn()), h("div.cards", {},
-      state.track ? h("button.card.g-hero", { onclick: () => { fx("star"); root.Hero.menu(app); } }, h("div.dots"), root.Monsters.hero(), h("b", {}, "Siêu Bô đánh quái vật"), root.Monsters.monster(Math.min(root.Monsters.M.length - 1, Object.keys(state.monsters).length))) : null,
-      card("sky", "Nhảy mây", calf(), 0, 0, () => root.Sky.play(app)),
-      root.ROOMS[state.track].flatMap(([title, ids]) => [h("h2.room", {}, title), ...ids.map(id => [id, Acts[id]]).map(([id, A]) => card(id, A.name, A.icon ? A.icon() : pic(A.pic), Math.min((state.skill[id] || { lv: easy(id) }).lv, A.lv.length - 1), A.lv.length, () => app.play(id)))]))), app.map);
-    app.music(true); c.ask("games");
+      state.track ? h("button.card.g-hero" + (heroOk ? "" : ".off"), { onclick: () => { if (!heroOk) return app.locked(2, "foelock"); fx("star"); root.Hero.menu(app); } }, h("div.dots"), root.Monsters.hero(), h("b", {}, "Siêu Bô đánh quái vật"), heroOk ? root.Monsters.monster(Math.min(root.Monsters.M.length - 1, Object.keys(state.monsters).length)) : lock(2)) : null,
+      card("sky", "Nhảy mây", calf(), skyOk, skyAt, () => root.Sky.play(app)),
+      rooms().flatMap(([title, ids]) => { const on = ids.filter(app.ready); return on.length ? [h("h2.room", {}, title), on.map(game)].flat() : []; }),
+      soon.length ? [h("h2.room", {}, "Học thêm để mở"), ...soon.map(game), shut.length > soon.length ? h("p.room.rest", {}, `Còn ${shut.length - soon.length} trò nữa mở dần khi bé đi tiếp trên bản đồ.`) : null] : null)), app.map);
+    app.music(true); c.ask(some || skyOk ? "games" : "nogames");
   };
 
   /* ---------- Hết giờ ---------- */

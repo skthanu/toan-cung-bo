@@ -1,5 +1,5 @@
 """Bé máy chơi thử: mọi chặng của cả hai cấp, mọi trò ở mọi mức, trả lời đúng lẫn sai, nhảy mây, trứng nở, chỉ cách chơi lần đầu.
-Chạy: python tests/play.py chang|tro|khac|chi|bo [webkit] [cap0]     (webkit: nhân của Safari trên iPad, iPhone)
+Chạy: python tests/play.py chang|tro|khac|chi|bo|khoa [webkit] [cap0]     (webkit: nhân của Safari trên iPad, iPhone)
 Các phần độc lập, mở vài cửa sổ chạy cùng lúc cho nhanh. Phần chang, tro và chi chia tư được: tro 1/2/3/4, chi 1/2/3/4. cap0: chặng của cấp Làm quen."""
 import asyncio, sys, time
 from playwright.async_api import async_playwright
@@ -41,7 +41,7 @@ async def games(b, url, k, n):
     acts = [a for a in acts if a in sys.argv] or acts  # hoặc chỉ đúng vài trò: tro sign bridge
     for a in acts[k::n]:
         for lv in range(await pg.evaluate(f"Acts['{a}'].lv.length")):
-            await pg.evaluate(f"App.state.skill['{a}'] = {{ lv: {lv}, last: [] }}; App.play('{a}')"); wrong = lv % 2 == 1
+            await pg.evaluate(f"App.state.skill['{a}'] = {{ at: {lv}, last: [] }}; App.play('{a}')"); wrong = lv % 2 == 1
             s = await finish(pg, f"{a} mức {lv + 1}" + (" sai trước" if wrong else ""), wrong)
             if wrong and a != "trace" and s == 3 and a not in ("build", "dots"): bad.append(f"{a}: sai mọi câu mà vẫn 3 sao")
 
@@ -53,6 +53,35 @@ async def heroes(b, url, k, n):
             await pg.evaluate(f"void Hero.fight(App, {m})"); s = await finish(pg, f"quái vật {m + 1}" + (" sai trước" if wrong else ""), wrong, 25)
             if s is not None and (s != 3 if not wrong else s > 2): bad.append(f"quái vật {m + 1}: {'sai nhiều' if wrong else 'đúng hết'} mà được {s} sao")
         if not await pg.evaluate(f"{m} in App.state.monsters"): bad.append(f"quái vật {m + 1}: không lưu")
+
+async def locks(b, url):
+    """Học rồi mới chơi: đi từ chặng 1 tới hết bản đồ như bé thật, sau mỗi chặng soát trò nào mở và mở tới mức nào."""
+    pg = await boot(b, url, SIZES["ipad-doc"], {"track": TRACK, "settings": {"limit": 0, "music": False, "slow": False, "open": False}}); plan = "STATIONS1" if TRACK else "STATIONS"
+    state = """() => { App.games(); return { open: ROOMS[App.state.track].flatMap(r => r[1]).filter(App.ready), cards: [...document.querySelectorAll('.card[data-act]:not(.off):not(.g-sky)')].map(e => e.dataset.act), sky: !document.querySelector('.g-sky.off'), hero: [...Array(Monsters.M.length).keys()].filter(k => Hero.reached(App, k)) }; }"""
+    spec = await pg.evaluate(f"{plan}"); rooms = await pg.evaluate("ROOMS[App.state.track].flatMap(r => r[1])"); boss = lambda i: TRACK and i % 3 == 2; known = {}; before = set()
+    d = await pg.evaluate(state)
+    if d["open"] or d["cards"] or d["sky"] or d["hero"]: bad.append(f"khóa: chưa học gì mà đã mở {d}")
+    await pg.click(".card.off[data-act]:not(.g-sky)"); await pg.wait_for_selector("main.play", timeout=4000)  # chạm trò khóa ở chặng 1 thì vào học luôn
+    if not await pg.evaluate("App.cur.root.matches('.play.l1')"): bad.append("khóa: chạm trò khóa không dẫn tới chặng 1")
+    for i in range(len(spec)):
+        await pg.evaluate(f"App.station({i})"); await finish(pg, f"khóa, chặng {i + 1}", limit=25); gift = await pg.evaluate("[...document.querySelectorAll('.gift > b')].map(e => e.textContent)")
+        for a, p in (spec[i][:3] if boss(i) else spec[i]): known.setdefault(a, []).append(p)
+        d = await pg.evaluate(state); want = {a for a in rooms if a in known}; new = want - before; before = want
+        if set(d["open"]) != want or set(d["cards"]) != want: bad.append(f"khóa, sau chặng {i + 1}: mở {sorted(set(d['open']) ^ want)} không khớp bài đã học")
+        if len(gift) != min(3, len(new)): bad.append(f"khóa, chặng {i + 1}: thưởng {gift}, đáng lẽ {sorted(new)}")
+        if d["sky"] != (i >= (0 if TRACK else 10)): bad.append(f"khóa, sau chặng {i + 1}: Nhảy mây {d['sky']}")
+        if TRACK and d["hero"] != [k for k in range(16) if 3 * k + 2 <= i + 1]: bad.append(f"khóa, sau chặng {i + 1}: quái vật {d['hero']}")
+        for a in want:
+            if any(p not in known[a] for p in await pg.evaluate("a => App.lessons(a)", a)): bad.append(f"khóa: {a} có mức chưa học sau chặng {i + 1}")
+        if d["sky"]:  # mây không được hỏi số lớn hơn bài đã học
+            top = 100 if any(p.get("two") for p in known.get("calc", [])) else 20 if (TRACK and any(p.get("teen") or p.get("carry") for p in known["calc"])) or (not TRACK and i >= 25) else 10
+            m = await pg.evaluate("() => Math.max(...Array.from({ length: 400 }, (_, t) => Sky.ask(t % 45, App.state).n))")
+            if m > top: bad.append(f"khóa, sau chặng {i + 1}: Nhảy mây hỏi tới {m}")
+        for a in sorted(new):  # vào trò vừa mở, đúng mức vừa học
+            await pg.evaluate("a => App.play(a)", a); await pg.wait_for_function("App.cur.q && App.cur.stage")
+            if await pg.evaluate("App.cur.act") != a: bad.append(f"khóa: không vào được trò {a}")
+        said.update(await pg.evaluate("SAID.splice(0)"))
+    if set(rooms) != before: bad.append(f"khóa: đi hết bản đồ mà còn khóa {set(rooms) - before}")
 
 async def rest(b, url):
     # nhảy mây tới 25 rồi sai ba lần; trứng nở; trại
@@ -103,7 +132,7 @@ async def guides(b, url):
             await pg.wait_for_timeout(70)
         bad.append(f"chỉ {name}: không xong")
     await follow("bản đồ", "!!document.querySelector('.play')")
-    acts = part_of(await pg.evaluate("Object.keys(Acts)"))
+    acts = part_of(await pg.evaluate("Object.keys(Acts)")); await pg.evaluate("App.state.settings.open = true")
     for a in acts:
         await pg.evaluate(f"App.play('{a}')"); await follow(a, f"!!App.state.told['{a}'] && !App.cur.teaching")
         if await finish(pg, "sau khi chỉ " + a) is None: return
@@ -114,8 +143,8 @@ async def main():
     t = time.time(); url = serve(); kind = "webkit" if "webkit" in sys.argv else "chrome"
     async with async_playwright() as p:
         b = await (p.webkit.launch() if kind == "webkit" else p.chromium.launch(channel="chrome"))
-        part = next((a for a in sys.argv[1:] if a in ("chang", "tro", "khac", "chi", "bo")), "chang")
-        jobs = {"chang": lambda: [stations(b, url, k, 3) for k in range(3)], "tro": lambda: [games(b, url, k, 3) for k in range(3)], "khac": lambda: [rest(b, url)], "bo": lambda: [heroes(b, url, k, 4) for k in range(4)], "chi": lambda: [guides(b, url)]}[part]()
+        part = next((a for a in sys.argv[1:] if a in ("chang", "tro", "khac", "chi", "bo", "khoa")), "chang")
+        jobs = {"chang": lambda: [stations(b, url, k, 3) for k in range(3)], "tro": lambda: [games(b, url, k, 3) for k in range(3)], "khac": lambda: [rest(b, url)], "khoa": lambda: [locks(b, url)], "bo": lambda: [heroes(b, url, k, 4) for k in range(4)], "chi": lambda: [guides(b, url)]}[part]()
         for r in await asyncio.gather(*jobs, return_exceptions=True):
             if isinstance(r, Exception): bad.append("bài thử dừng giữa chừng: " + str(r)[:400])
     lost = [s for s in said if not (ROOT / "audio" / f"{s}.mp3").exists()]
