@@ -398,5 +398,5 @@
   // Thứ tự trong màn trò chơi; OLD: các trò cũ còn hợp với cấp này
   root.NEW_ACTS = ["calc", "match", "bond", "house", "fill", "write", "story", "trio", "expr", "column", "chain", "order", "minmax", "mixed", "measure"];
   root.OLD_ACTS = ["sign", "pattern", "size", "bridge", "jump", "box", "shapes", "build", "trace"];
-  root.ActKit.sum = sum; root.ActKit.value = value;
+  root.ActKit.sum = sum; root.ActKit.value = value; root.ActKit.picture = picture;
 })(window);

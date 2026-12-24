@@ -139,6 +139,17 @@ L.update({
     "story": "Bé nghe đề rồi viết phép tính nhé!", "g-sign": "Chọn dấu cộng hay dấu trừ nhé?", "split": "Tách ra làm hai phần. Bé điền số nhé!",
 })
 
+# ----- Siêu Bô đánh quái vật -----
+MON = ["Nhầy Nhụa", "Mắt Bự", "Lông Xù", "Răng Cưa", "Ba Mắt", "Rô Bốt Rỉ", "Đá Tảng", "Mây Đen", "Cua Kẹp", "Lửa Hồng", "Bóng Đêm", "Vua Ăn Số"]
+for i, m in enumerate(MON): L[f"m{i}"] = f"Quái vật {m} xuất hiện!"
+for n in range(4, 20): L[f"shield{n}"] = f"Chọn hai số cộng lại bằng {W[n]} để phá khiên nhé!"
+L.update({
+    "hero": "Nguy rồi! Quái vật ăn mất các con số rồi! Siêu Bô ơi!", "heroes": "Siêu Bô sẵn sàng! Bé chọn quái vật nào?", "herolock": "Bé phải thắng quái vật trước đã nhé!",
+    "wave": "Bé tính rồi chạm vào bạn mang số đúng để bắn nhé!", "hurry": "Ôi, chúng tới gần rồi!", "blocked": "Quái vật chặn được rồi! Bé tính lại nhé.", "boss": "Quái vật trùm tới rồi! Mỗi phép tính đúng là một cú đấm!", "g-orb": "Chạm vào quả cầu có số đúng nhé.",
+    "g-shield": "Chạm hai quả cầu cộng lại bằng số trên khiên.", "shieldno": "Hai số đó cộng lại chưa bằng số trên khiên.", "super": "Siêu chiêu! Bấm thật nhanh mười lần nào!", "tamed": "Quái vật ngoan rồi! Các con số về nhà rồi!",
+    "herowin": "Thành phố được cứu rồi! Siêu Bô và bé giỏi quá!", "pow-bolt": "Siêu Bô có sức mạnh mới, đó là tia sét!", "pow-fire": "Siêu Bô có sức mạnh mới, đó là lửa mặt trời!", "pow-rainbow": "Siêu Bô có sức mạnh mới, đó là cầu vồng!",
+})
+
 (ROOT / "js/lines.js").write_text("// Máy tạo ra từ tools/make_voice.py, đừng sửa tay. Mã câu: lời Bô nói.\nwindow.LINES = " + json.dumps(L, ensure_ascii=False, indent=0).replace("xăng ti mét", "xăng-ti-mét") + ";\n", "utf-8")
 OUT = ROOT / "audio"
 SLOW = lambda i: bool(re.match(r"(f-|shape-|(gt|lt|eq)$|n\d+$|num)", i))  # câu chỉ một, hai tiếng: đọc chậm hơn cho rõ

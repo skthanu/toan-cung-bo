@@ -75,13 +75,29 @@
     // Nốt cao dần theo số đang đếm, để tai bé cũng nghe thấy số lớn lên.
     count: n => tone(262 * 2 ** ([0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24, 26, 28, 29, 31, 33][(n - 1) % 20] / 12), 0, .3, "triangle", .13),
   };
+  // Tiếng của Siêu Bô
+  Object.assign(FX, {
+    zap: () => { tone(980, 0, .2, "sawtooth", .07, 240); tone(1480, 0, .14, "square", .035, 420); },
+    boom: () => { tone(170, 0, .34, "triangle", .3, 42); noise(0, .22, .16, 900); },
+    bonk: () => { tone(300, 0, .12, "square", .06, 150); tone(210, .1, .2, "triangle", .14, 110); },
+    roar: () => { tone(95, 0, .6, "sawtooth", .1, 58); tone(142, .05, .5, "sawtooth", .06, 80); },
+    power: () => [330, 440, 587, 880].forEach((f, i) => tone(f, i * .06, .2, "square", .04)),
+    mega: () => { tone(120, 0, .95, "sawtooth", .1, 1400); tone(240, .1, .9, "triangle", .12, 1900); noise(.35, .6, .1, 2400); },
+  });
+  function noise(at, len, vol, cut) {
+    const n = Math.floor(ctx.sampleRate * len), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; f.type = "lowpass"; f.frequency.value = cut; g.gain.value = vol; s.connect(f).connect(g).connect(ctx.destination); s.start(ctx.currentTime + at);
+  }
   function fx(name, arg) { if (!ctx) return; if (ctx.state !== "running") ctx.resume(); FX[name](arg); }
 
   /* Nhạc nền tự soạn, nhỏ lại mỗi khi Bô nói. Mỗi số là một móc đơn (nốt MIDI, 0 là nghỉ), hợp âm đổi mỗi 8 móc. */
   const hz = m => 440 * 2 ** ((m - 69) / 12);
   const G = [43, 50, 59], Em = [40, 52, 55], C = [48, 52, 55], D = [50, 57, 62];
-  const TUNE = { bpm: 88, chords: [G, Em, C, D, G, Em, D, G], lead: [71, 0, 74, 0, 76, 0, 74, 0, 71, 0, 69, 67, 69, 0, 0, 0, 67, 0, 69, 0, 71, 0, 74, 0, 69, 0, 0, 0, 0, 0, 62, 0, 71, 0, 74, 0, 79, 0, 76, 0, 74, 0, 71, 69, 71, 0, 0, 0, 69, 0, 71, 0, 69, 0, 64, 0, 67, 0, 0, 0, 0, 0, 0, 0] };
-  let band = null, on = false, allowed = true, step = 0, due = 0;
+  const Em2 = [40, 47, 64], C2 = [36, 43, 64], D2 = [38, 45, 66], B2 = [35, 47, 63];
+  // Nhạc đánh quái vật: nhanh, giọng thứ, trầm chạy đều
+  const BATTLE = { bpm: 126, drive: true, chords: [Em2, C2, D2, Em2, Em2, C2, D2, B2], lead: [64, 0, 67, 71, 0, 71, 69, 67, 72, 0, 71, 67, 0, 64, 67, 0, 69, 0, 69, 74, 0, 74, 72, 71, 71, 0, 0, 67, 71, 0, 0, 0, 76, 0, 74, 71, 0, 71, 74, 0, 72, 0, 71, 72, 76, 0, 72, 0, 74, 0, 72, 71, 69, 0, 66, 69, 71, 0, 0, 66, 63, 0, 0, 0] };
+  const CALM = { bpm: 88, chords: [G, Em, C, D, G, Em, D, G], lead: [71, 0, 74, 0, 76, 0, 74, 0, 71, 0, 69, 67, 69, 0, 0, 0, 67, 0, 69, 0, 71, 0, 74, 0, 69, 0, 0, 0, 0, 0, 62, 0, 71, 0, 74, 0, 79, 0, 76, 0, 74, 0, 71, 69, 71, 0, 0, 0, 69, 0, 71, 0, 69, 0, 64, 0, 67, 0, 0, 0, 0, 0, 0, 0] };
+  let TUNE = CALM, band = null, on = false, allowed = true, step = 0, due = 0;
   function duck(d) { if (band) band.gain.setTargetAtTime(d ? .15 : 1, ctx.currentTime, d ? .04 : .35); }
   function pluck(m, t, len, vol, type) {
     const o = ctx.createOscillator(), g = ctx.createGain();
@@ -96,6 +112,7 @@
     while (due < ctx.currentTime + .5) {
       const i = step % TUNE.lead.length, c = TUNE.chords[i >> 3], k = i % 8;
       if (TUNE.lead[i]) pluck(TUNE.lead[i], due, .6, .03, "triangle");
+      if (TUNE.drive) { if (k % 2 === 0) pluck(c[k === 6 ? 1 : 0] + (k === 4 ? 12 : 0), due, .2, .05, "triangle"); if (k % 4 === 2) pluck(c[2], due, .1, .02, "square"); due += 30 / TUNE.bpm; step++; continue; }
       if (k === 0) pluck(c[0], due, .9, .045, "triangle");
       if (k === 4) pluck(c[1], due, .6, .026, "triangle");
       if (k % 4 === 2) pluck(c[2], due, .3, .016, "sine");
@@ -113,5 +130,5 @@
   for (const e of ["pointerup", "click"]) document.addEventListener(e, () => { if (ctx) unlock(); }, true);
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
 
-  root.Sound = { talk, stop, fx, unlock, music: x => { on = x; }, setMusic: x => { allowed = x; }, setSlow: x => { rate = x ? .82 : 1; } };
+  root.Sound = { talk, stop, fx, unlock, music: (x, kind) => { on = x; const t = kind === "battle" ? BATTLE : CALM; if (t !== TUNE) { TUNE = t; step = 0; } }, setMusic: x => { allowed = x; }, setSlow: x => { rate = x ? .82 : 1; } };
 })(window);

@@ -49,7 +49,19 @@ async def main():
                         n = [int(z) for z in re.findall(r"\d+", await pg.inner_text(".telling"))]
                         if n != [d["q"]["a"], d["q"]["b"]] or ("Hỏi còn" in d["ask"][0]) and not d["q"]["sub"]: why = "đề bài khác số"
                     if why: bad.append(f"{act} mức {lv + 1}: {why} | {d}"[:420])
-        for r in await asyncio.gather(*[one(a) for a in "calc fill trio house expr match minmax order column story".split()], return_exceptions=True):
+        async def battle():  # Siêu Bô: mọi kiểu phép tính của 12 quái vật và các con số trên khiên
+            pg = await b.new_page(); await pg.goto(url)
+            for d in await pg.evaluate("""() => Hero.LV.flatMap((lv, k) => [...lv.w.map(x => [x, 3]), ...lv.b.map(x => [x, 4])].flatMap(([x, o]) => Array.from({ length: 40 }, () => { const q = Hero.question(x, o); return { k, n: q.n, list: q.list, text: q.board.map(e => e.classList.contains('half2') ? [...e.children].map(i => i.textContent).join(' ') : e.textContent), ask: q.say.map(i => LINES[i]) }; })))"""):
+                seen["trận"] = seen.get("trận", 0) + 1; t, n, why = d["text"], d["n"], None; f = lambda s: eval(s.replace("–", "-"))
+                if n in ("<", ">", "="): l, r = f(t[0]), f(t[2]); why = None if n == (">" if l > r else "<" if l < r else "=") and min(l, r) >= 0 else "sai dấu"
+                elif not (solve(" ".join(t), n) if "=" in t else f(" ".join(t)) == n): why = "đề khác đáp án"
+                elif [v for v in map(spoken, d["ask"]) if v is not None] != [n]: why = "đọc khác đáp án"
+                if d["list"].count(n) != 1 or len(set(d["list"])) != len(d["list"]) or len(d["list"]) < 3 or n not in ("<", ">", "=") and not 0 <= n <= 20: why = "các số để chọn sai"
+                if why: bad.append(f"quái vật {d['k'] + 1}: {why} | {d}"[:420])
+            for d in await pg.evaluate("() => Hero.LV.flatMap((lv, k) => Array.from({ length: 60 }, () => ({ k, ...Hero.shieldSum(lv.s) })))"):
+                seen["khiên"] = seen.get("khiên", 0) + 1; v = d["list"]; ways = [(x, y) for i, x in enumerate(v) for y in v[i + 1:] if x + y == d["n"]]
+                if len(ways) != 1 or sum(d["pair"]) != d["n"] or len(set(v)) != len(v) or min(v) < 1 or len(v) < 3 or d["say"][0] != f"shield{d['n']}": bad.append(f"khiên {d}")
+        for r in await asyncio.gather(battle(), *[one(a) for a in "calc fill trio house expr match minmax order column story".split()], return_exceptions=True):
             if isinstance(r, Exception): bad.append("dừng: " + str(r)[:300])
     print(seen, "Không có lỗi" if not bad else f"{len(bad)} lỗi"); print("\n".join(bad[:12]))
 asyncio.run(main())
