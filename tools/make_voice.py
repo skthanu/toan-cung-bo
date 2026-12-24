@@ -84,9 +84,64 @@ for k in range(1, 6): L[f"fwd{k}"] = f"Nhảy tới {W[k]} bước."; L[f"back{k
 for t in (5, 10):
     for k in range(1, t): L[f"make{t}-{k}"] = f"{cap(W[k])} thêm {W[t - k]} là {W[t]}."
 
-(ROOT / "js/lines.js").write_text("// Máy tạo ra từ tools/make_voice.py, đừng sửa tay. Mã câu: lời Bô nói.\nwindow.LINES = " + json.dumps(L, ensure_ascii=False, indent=0) + ";\n", "utf-8")
+# ----- Cấp "Vào lớp 1", soạn theo phiếu bài tập của bé -----
+L.update({
+    "g-key": "Bấm số ở đây, rồi bấm nút xanh nhé.", "fillnum": "Điền số vào ô trống nhé.", "write": "Bé nhìn hình rồi điền phép tính nhé!", "bond": "Tách số. Bé điền số vào ô trống nhé!",
+    "max": "Khoanh vào số lớn nhất nhé!", "min": "Khoanh vào số nhỏ nhất nhé!", "asc": "Xếp các số từ bé đến lớn nhé!", "desc": "Xếp các số từ lớn đến bé nhé!",
+    "ascno": "Trong các số còn lại, số nào bé nhất?", "descno": "Trong các số còn lại, số nào lớn nhất?", "expr": "Bé tính từng bên trước, rồi chọn dấu lớn hơn, bé hơn hay bằng nhé!", "expr2": "Điền dấu nào vào giữa nhỉ?",
+    "gt": "lớn hơn", "lt": "bé hơn", "eq": "bằng", "coladd": "Tính dọc nhé. Cộng hàng đơn vị trước.", "colsub": "Tính dọc nhé. Trừ hàng đơn vị trước.", "coldown": "Bây giờ hạ hàng chục xuống nhé.",
+    "tallest": "Cây nào cao nhất?", "lowest": "Cây nào thấp nhất?", "lenask": "Đoạn thẳng này dài mấy xăng ti mét?", "g-draw": "Chạm vào thước để kéo đoạn thẳng tới số bé muốn nhé.", "by2": "Đếm cách hai. Số nào còn thiếu?", "hole": "Toa tàu còn trống chở gì nhỉ?",
+    "calc": "Mình cùng làm tính nhé!",
+})
+for a in range(0, 21):
+    for b in range(0, 11):
+        if a + b <= 20 and a < 20: L[f"addq-{a}-{b}"] = f"{cap(W[a])} cộng {W[b]} bằng mấy?"
+        if b <= a and (a <= 10 or a - b >= 10): L[f"subq-{a}-{b}"] = f"{cap(W[a])} trừ {W[b]} bằng mấy?"
+        if a + b <= 10: L[f"fill-{a}-{a + b}"] = f"{cap(W[a])} cộng mấy bằng {W[a + b]}?"; L[f"fillr-{a}-{a + b}"] = f"Mấy cộng {W[a]} bằng {W[a + b]}?"
+for n in range(2, 11):
+    for a in range(1, n): L[f"bond-{n}-{a}"] = f"{cap(W[n])} gồm {W[a]} và {W[n - a]}."
+for n in range(1, 13): L[f"draw{n}"] = f"Bé vẽ đoạn thẳng dài {W[n]} xăng ti mét nhé!"; L[f"len{n}"] = f"Đoạn thẳng dài {W[n]} xăng ti mét."
+
+# Trừ số có hai chữ số, không nhớ: 19 - 10, 14 - 11, 12 - 12
+for a in range(11, 21):
+    for b in range(11, a + 1):
+        if a % 10 >= b % 10 or a == b: L[f"subq-{a}-{b}"] = f"{cap(W[a])} trừ {W[b]} bằng mấy?"
+# Hai dấu trong một phép tính: 4 + 1 - 3, 15 - 1 - 10. App lấy đề từ chính danh sách này (trio-<mức>-...).
+import random
+_r = random.Random(7)
+def trios(level, want, make):
+    got = 0
+    while got < want:
+        a, s, b, t, c = make(); m = a + b if s == "p" else a - b; r = m + c if t == "p" else m - c
+        top = 10 if level < 3 else 20; key = f"trio-{level}-{a}{s}{b}{t}{c}"
+        if not (0 <= m <= top and 0 <= r <= top) or key in L: continue
+        if level == 3 and (a % 10 < b % 10 or (a - b) % 10 < c % 10): continue
+        d = {"p": "cộng", "m": "trừ"}; L[key] = f"{cap(W[a])} {d[s]} {W[b]} {d[t]} {W[c]} bằng mấy?"; got += 1
+trios(1, 26, lambda: (_r.randint(1, 5), "p", _r.randint(1, 4), "m", _r.randint(1, 4)))
+trios(2, 40, lambda: (_r.randint(4, 10), *_r.choice([("m", _r.randint(0, 6), "p"), ("p", _r.randint(1, 5), "m"), ("m", _r.randint(1, 5), "m")]), _r.randint(0, 5)))
+trios(3, 24, lambda: (_r.randint(11, 19), "m", _r.randint(0, 5), "m", _r.choice([10, 10, _r.randint(0, 5)])))
+# Toán có lời văn. Số thứ nhất rồi mới tới số thứ hai.
+STORY = {
+    "p-duck": "Dưới ao có {a} con vịt, có thêm {b} con nữa bơi tới. Hỏi có tất cả mấy con vịt?", "p-chick": "Đàn gà có {a} chú gà con, rồi nở thêm {b} chú nữa. Hỏi đàn gà có tất cả mấy chú gà con?",
+    "p-car": "Bãi xe có {a} ô tô, có thêm {b} ô tô nữa chạy vào. Hỏi bãi xe có tất cả mấy ô tô?", "p-flower": "Mẹ hái {a} bông hoa, bé hái {b} bông hoa. Hỏi hai mẹ con hái được mấy bông hoa?",
+    "m-balloon": "Bé có {a} quả bóng, bị bay mất {b} quả. Hỏi bé còn lại mấy quả bóng?", "m-cookie": "Trên đĩa có {a} cái bánh, bé ăn {b} cái. Hỏi còn lại mấy cái bánh?",
+    "m-butterfly": "Trên cành có {a} con bướm, rồi {b} con bay đi. Hỏi còn lại mấy con bướm?", "m-fish": "Trong bể có {a} con cá, bố vớt ra {b} con. Hỏi trong bể còn mấy con cá?",
+}
+PAIRS = [(3, 2), (4, 3), (5, 3), (2, 6), (6, 3), (4, 5), (7, 3)]
+for i, (k, t) in enumerate(STORY.items()):
+    for j, (x, y) in enumerate(PAIRS):
+        if (i + j) % 7 == 6: continue  # mỗi truyện 6 đề
+        a, b = (x, y) if k[0] == "p" else (x + y, y if j % 2 else x)
+        L[f"story-{k}-{a}-{b}"] = t.format(a=W[a], b=W[b])
+L.update({
+    "match": "Bé tính rồi nối với kết quả đúng nhé!", "matchtap": "Chạm vào một bạn, rồi chạm vào số đúng nhé.", "matchno": "Bé tính lại phép tính này nhé.",
+    "house": "Ngôi nhà số. Bé điền số để mỗi tầng cộng lại bằng số trên mái nhà nhé!", "trio": "Có hai dấu. Bé tính từ trái sang phải nhé!", "mixed": "Đếm từng loại rồi điền số nhé! Chạm vào hình để đánh dấu.", "chain": "Điền số còn thiếu vào dãy số nhé!",
+    "story": "Bé nghe đề rồi viết phép tính nhé!", "g-sign": "Chọn dấu cộng hay dấu trừ nhé?", "split": "Tách ra làm hai phần. Bé điền số nhé!",
+})
+
+(ROOT / "js/lines.js").write_text("// Máy tạo ra từ tools/make_voice.py, đừng sửa tay. Mã câu: lời Bô nói.\nwindow.LINES = " + json.dumps(L, ensure_ascii=False, indent=0).replace("xăng ti mét", "xăng-ti-mét") + ";\n", "utf-8")
 OUT = ROOT / "audio"
-SLOW = lambda i: bool(re.match(r"(f-|shape-|n\d+$|num)", i))  # câu chỉ một, hai tiếng: đọc chậm hơn cho rõ
+SLOW = lambda i: bool(re.match(r"(f-|shape-|(gt|lt|eq)$|n\d+$|num)", i))  # câu chỉ một, hai tiếng: đọc chậm hơn cho rõ
 sig = lambda i: hashlib.md5((L[i] + (" chậm" if SLOW(i) else "")).encode()).hexdigest()[:8]
 STAMP = ROOT / "tools/voice-made.json"  # lời của lần tạo trước, để biết câu nào đã đổi
 made = json.loads(STAMP.read_text("utf-8")) if STAMP.exists() else {}

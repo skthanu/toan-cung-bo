@@ -76,7 +76,7 @@
   const read = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) || or; } catch (e) { return or; } };
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* chế độ riêng tư: chơi được nhưng không nhớ */ } };
   const today = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000); };
-  const fresh = () => ({ v: 1, stations: {}, stars: 0, eggs: 0, friends: [], skill: {}, told: {}, best: 0, days: {}, extra: {}, settings: { limit: 20, music: true, slow: false, open: false } });
+  const fresh = () => ({ v: 1, track: 1, stations: {}, stations1: {}, stars: 0, eggs: 0, friends: [], skill: {}, told: {}, best: 0, days: {}, extra: {}, settings: { limit: 20, music: true, slow: false, open: false } });
 
   const Store = {
     kids: read(KIDS, { list: [{ id: 1, name: "Bé", pic: "cat" }], last: 1 }),

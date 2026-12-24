@@ -9,7 +9,19 @@ Webapp cho bé 5 tuổi bắt đầu học toán, chơi trên điện thoại v�
 
 ## Trong app có gì
 
-- **Bản đồ**: 30 hòn đá đánh số, chia năm vùng. Nút đỏ luôn dẫn tới chặng tiếp theo. Mỗi chặng 6 câu, khoảng 2 đến 4 phút.
+- **Hai cấp**, đổi ở góc bố mẹ. Mỗi cấp có bản đồ 30 chặng và nhớ riêng bé đã đi tới đâu. Nút đỏ luôn dẫn tới chặng tiếp theo.
+
+**Cấp Vào lớp 1** (mặc định), soạn theo dạng bài trong phiếu tiền tiểu học. Bé tự tính rồi bấm số, không chọn đáp án có sẵn. Mỗi chặng khoảng 5 câu.
+
+| Vùng | Bé học |
+|---|---|
+| Đồng lúa (1–6) | Gộp số, cộng trong 10, đếm từng loại trong đám lẫn lộn, dãy số, nối phép tính với kết quả, nhà số, số nhỏ nhất và lớn nhất |
+| Vườn quả (7–12) | Trừ trong 10, tách số, viết phép tính theo tranh, toán có lời văn, điền số còn thiếu |
+| Xóm hình (13–18) | Điền dấu giữa hai phép tính, hai dấu như 4 + 1 – 3, xếp số đến 20, đo và vẽ đoạn thẳng, quy luật, cao thấp |
+| Bến sông (19–24) | Cộng không nhớ đến 20, tính dọc, đếm cách hai |
+| Núi mây (25–30) | Trừ không nhớ trong 20, tính dọc 19 – 10, 14 – 11, dãy 15 – 1 – 10, luyện tập chung |
+
+**Cấp Làm quen**, cho bé mới bắt đầu. Mỗi chặng 6 câu.
 
 | Vùng | Bé học |
 |---|---|
@@ -20,8 +32,8 @@ Webapp cho bé 5 tuổi bắt đầu học toán, chơi trên điện thoại v�
 | Núi mây (25–30) | Các số 11 đến 20, dấu lớn, bé, bằng, phép tính chỉ có số |
 
 - **Câu ôn**: từ chặng 4, câu cuối là một bài đã học, ưu tiên phần bé hay sai. Đi hết 30 chặng thì nút đỏ thành ôn tập trộn.
-- **Khi bé sai**: không trừ điểm, Bô cùng bé đếm lại rồi cho chọn tiếp. Sai hai lần thì ô đúng sáng lên.
-- **Trò chơi**: 16 trò chơi riêng, tự lên mức khi được 3 sao, tự lùi khi còn khó. Thêm trò **Nhảy mây**: đếm lên trời, càng cao càng khó, có kỷ lục.
+- **Khi bé sai**: không trừ điểm, Bô cùng bé đếm lại rồi cho chọn tiếp. Sai hai lần thì ô đúng sáng lên. Ở cấp Vào lớp 1, sai lần đầu hiện hình chấm tròn để bé đếm.
+- **Trò chơi**: 24 trò ở cấp Vào lớp 1, 17 trò ở cấp Làm quen, tự lên mức khi được 3 sao, tự lùi khi còn khó. Thêm trò **Nhảy mây**: đếm lên trời (cấp Vào lớp 1 thì làm tính), càng cao càng khó, có kỷ lục.
 - **Trại của Bô**: đủ 10 ngôi sao (một khay hai hàng năm) thì trứng nở ra một con vật. Có 24 con; bấm nút 1 2 3 để đếm cả trại.
 - **Bố mẹ** (góc trên bên trái, phải bấm đúng một phép nhân): bé vững phần nào, gợi ý chơi ở nhà, số phút mỗi ngày, giới hạn giờ (mặc định 20 phút), nhạc, Bô nói chậm, mở hết các chặng, hồ sơ riêng tối đa 6 bé.
 
@@ -31,8 +43,8 @@ Mọi thứ bé làm chỉ lưu trong máy đang dùng, không gửi đi đâu.
 
 | Chỗ | Để làm gì |
 |---|---|
-| `js/levels.js` | 30 chặng, thứ tự con vật trong trại |
-| `js/acts.js` | 16 kiểu bài; `lv` là các mức khó, `tip` là gợi ý cho bố mẹ |
+| `js/levels.js` | 30 chặng của mỗi cấp, thứ tự con vật trong trại |
+| `js/acts.js`, `js/acts1.js` | Các kiểu bài (acts1 là cấp Vào lớp 1); `lv` là các mức khó, `tip` là gợi ý cho bố mẹ |
 | `js/sky.js` | Nhảy mây |
 | `js/app.js`, `js/parents.js` | Các màn hình, góc bố mẹ |
 | `js/core.js`, `js/sound.js`, `js/guide.js`, `js/bo.js` | Dữ liệu được lưu, tiếng, bàn tay chỉ lần đầu, nghé Bô |
@@ -41,7 +53,7 @@ Mọi thứ bé làm chỉ lưu trong máy đang dùng, không gửi đi đâu.
 ## Sửa và đưa bản mới lên
 
 1. Đổi hoặc thêm lời: sửa `tools/make_voice.py` rồi chạy `python tools/make_voice.py <file giọng .onnx>`. Thêm hình: `tools/get_pictures.py`.
-2. Kiểm thử (cần `pip install playwright`): `python tests/play.py chang`, `tro`, `khac`, `chi`; `python tests/look.py <thư mục ảnh>` rồi mở ảnh ra xem; `python tests/real.py`. Thêm chữ `webkit` để thử bằng nhân Safari.
+2. Kiểm thử (cần `pip install playwright`): `python tests/play.py chang`, `tro`, `khac`, `chi`; `python tests/look.py <thư mục ảnh>` rồi mở ảnh ra xem; `python tests/real.py`; `python tests/dapan.py` đọc đề trên màn hình rồi tự tính lại để soát đáp án. Thêm chữ `webkit` để thử bằng nhân Safari.
 3. Chạy `python tools/pack.py` để máy của bé biết có bản mới.
 
 ## Nguồn

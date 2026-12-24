@@ -44,5 +44,42 @@
     [["add", { max: 10, bare: true }], ["sub", { max: 10, bare: true }]],
     [["add", { max: 10, bare: true }], ["jump", { k: 4, back: true }], ["sub", { max: 10 }], ["teens", { min: 11, max: 20 }]],
   ];
+  // Cấp "Vào lớp 1", đi theo trình tự phiếu bài tập của bé: gộp và cộng, tách và trừ, so sánh và hai dấu, cộng đến 20, trừ đến 20.
+  root.STATIONS1 = [
+    [["write", { max: 7 }], ["calc", { op: "+", max: 7 }]],
+    [["bond", { max: 8, pics: true, all: true }], ["match", { op: "+", max: 8 }]],
+    [["mixed", { k: 3, max: 6, sum: 14 }], ["chain", { max: 10 }]],
+    [["calc", { op: "+", max: 10, zero: true }], ["bond", { max: 9, pics: true, all: true, split: true }]],
+    [["fill", { max: 7 }], ["house", { max: 7, min: 5 }]],
+    [["calc", { op: "+", max: 10, min: 6, zero: true }], ["minmax", { max: 12, k: 5 }], ["order", { max: 10, k: 5 }]],
+
+    [["write", { max: 10, sub: true, sign: true }], ["calc", { op: "-", max: 7 }]],
+    [["story", { op: "p" }], ["calc", { op: "-", max: 9, zero: true }]],
+    [["match", { op: "+-", max: 10 }], ["chain", { max: 20 }]],
+    [["calc", { op: "-", max: 10, min: 6, zero: true }], ["bond", { max: 10 }]],
+    [["fill", { max: 10, left: true }], ["house", { max: 10, min: 6 }]],
+    [["calc", { op: "+-", max: 10, min: 5, zero: true }], ["story", { op: "m" }], ["pattern", { of: ["ABAC", "AABB", "ABC"], mid: true }]],
+
+    [["sign", { max: 20, same: true }], ["expr", { op: "+", max: 9 }]],
+    [["trio", { of: [1] }], ["pattern", { of: ["ABCB", "ABAC", "AABB"], mid: true }]],
+    [["expr", { op: "+-", max: 10 }], ["order", { max: 20, k: 6, down: true }]],
+    [["trio", { of: [1, 2] }], ["measure", { max: 8 }]],
+    [["expr", { op: "+", max: 9, two: true }], ["minmax", { max: 20, k: 6 }], ["bridge", { min: 1, max: 20, by: 2 }]],
+    [["trio", { of: [2] }], ["match", { op: "+-", max: 10 }], ["size", { of: ["tall", "low"], n: 5 }]],
+
+    [["calc", { op: "+", max: 10, teen: true, ten: 1 }], ["chain", { max: 20, back: true }]],
+    [["column", { op: "+" }], ["expr", { op: "+-", max: 10, two: true }]],
+    [["calc", { op: "+", max: 10, teen: true }], ["measure", { max: 12, read: true }]],
+    [["fill", { max: 10, left: true, sub: true }], ["column", { op: "+" }]],
+    [["house", { max: 10, min: 7, left: true }], ["calc", { op: "+", max: 10, min: 7, carry: true }]],
+    [["expr", { op: "+-", max: 10, two: true, teen: true }], ["column", { op: "+" }], ["story", { op: "pm" }]],
+
+    [["calc", { op: "-", max: 10, teen: true }], ["column", { op: "-" }]],
+    [["column", { op: "-", big: true }], ["trio", { of: [3] }]],
+    [["fill", { max: 10, left: true, sub: true }], ["mixed", { k: 4, max: 9, sum: 26 }]],
+    [["order", { max: 20, k: 6, down: true }], ["minmax", { max: 20, k: 6 }], ["measure", { max: 12, read: true }]],
+    [["match", { op: "+-", max: 10, teen: true, mix: true }], ["column", { op: "-", big: true }], ["trio", { of: [2, 3] }]],
+    [["calc", { op: "+-", max: 10, teen: true, mix: true, carry: true }], ["expr", { op: "+-", max: 10, two: true, teen: true }], ["story", { op: "pm" }], ["column", { op: "+-" }], ["trio", { of: [2, 3] }]],
+  ];
   root.FRIENDS = ["dog", "rabbit", "pig", "hen", "turtle", "frog", "sheep", "hedgehog", "fox", "panda", "monkey", "penguin", "elephant", "koala", "tiger", "giraffe", "lion", "owl", "zebra", "octopus", "whale", "dino", "unicorn", "dragon"];
 })(window);

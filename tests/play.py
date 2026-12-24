@@ -1,11 +1,13 @@
-"""Bé máy chơi thử: đủ 30 chặng, mọi trò ở mọi mức, trả lời đúng lẫn sai, nhảy mây, trứng nở, chỉ cách chơi lần đầu.
-Chạy: python tests/play.py chang|tro|khac|chi [webkit]     (webkit: nhân của Safari trên iPad, iPhone)
-Bốn phần độc lập, mở bốn cửa sổ chạy cùng lúc cho nhanh. Phần tro và chi chia đôi được: tro 1, tro 2, chi 1, chi 2 (nên chia khi thử bằng webkit)."""
+"""Bé máy chơi thử: đủ 30 chặng của cả hai cấp, mọi trò ở mọi mức, trả lời đúng lẫn sai, nhảy mây, trứng nở, chỉ cách chơi lần đầu.
+Chạy: python tests/play.py chang|tro|khac|chi [webkit] [cap0]     (webkit: nhân của Safari trên iPad, iPhone)
+Bốn phần độc lập, mở bốn cửa sổ chạy cùng lúc cho nhanh. Phần tro và chi chia đôi được: tro 1/2/3/4, chi 1/2/3/4. cap0: chặng của cấp Làm quen."""
 import asyncio, sys, time
 from playwright.async_api import async_playwright
 from kit import BOT, FAST, ROOT, SIZES, TOLD, serve
 
-bad, said = [], set()
+bad, said = [], set(); TRACK = 0 if "cap0" in sys.argv else 1; DONE = "stations1" if TRACK else "stations"
+def part_of(acts):
+    k = next((int(a) for a in sys.argv if a in "1234" and len(a) == 1), 0); return acts[k - 1::4] if k else acts
 async def boot(b, url, size, extra=None, told=True):
     cx = await b.new_context(viewport=dict(width=size[0], height=size[1]), has_touch=True, service_workers="block")
     pg = await cx.new_page(); pg.tag = ""; pg.set_default_timeout(9000)
@@ -26,16 +28,16 @@ async def finish(pg, tag, wrong=False):
     bad.append(f"{tag}: kẹt ở câu {await pg.evaluate('App.cur.round')} ({await pg.evaluate('App.cur.act')}) {await pg.evaluate('JSON.stringify(App.cur.q)')}")
 
 async def stations(b, url, k, n):
-    pg = await boot(b, url, list(SIZES.values())[k % 5], {"settings": {"limit": 0, "music": False, "slow": False, "open": True}})
+    pg = await boot(b, url, list(SIZES.values())[k % 5], {"track": TRACK, "settings": {"limit": 0, "music": False, "slow": False, "open": True}})
     for i in range(k, 30, n):
         await pg.evaluate(f"App.station({i})"); s = await finish(pg, f"chặng {i + 1}")
         if s is not None and s != 3: bad.append(f"chặng {i + 1}: đúng hết mà được {s} sao")
-        if not await pg.evaluate(f"{i} in App.state.stations"): bad.append(f"chặng {i + 1}: không lưu")
+        if not await pg.evaluate(f"{i} in App.state.{DONE}"): bad.append(f"chặng {i + 1}: không lưu")
 
 async def games(b, url, k, n):
     pg = await boot(b, url, list(SIZES.values())[(k + 2) % 5])
     acts = await pg.evaluate("Object.keys(Acts)")
-    half = [a for a in sys.argv if a in ("1", "2")]; acts = acts[:8] if half == ["1"] else acts[8:] if half == ["2"] else acts
+    acts = part_of(acts)
     acts = [a for a in acts if a in sys.argv] or acts  # hoặc chỉ đúng vài trò: tro sign bridge
     for a in acts[k::n]:
         for lv in range(await pg.evaluate(f"Acts['{a}'].lv.length")):
@@ -45,7 +47,7 @@ async def games(b, url, k, n):
 
 async def rest(b, url):
     # nhảy mây tới 25 rồi sai ba lần; trứng nở; trại
-    pg = await boot(b, url, SIZES["ipad-doc"], {"stars": 8, "stations": {str(i): 3 for i in range(24)}}); pg.tag = "nhảy mây"
+    pg = await boot(b, url, SIZES["ipad-doc"], {"stars": 8, "track": TRACK, DONE: {str(i): 3 for i in range(24)}}); pg.tag = "nhảy mây"
     await pg.evaluate("void Sky.play(App)")
     for i in range(25):
         await pg.wait_for_function(f"document.querySelector('.sky-score').textContent === '{i}' && App.cur.answer && [...document.querySelectorAll('.cloud[data-v]:not(:disabled)')].length === 3", timeout=6000)
@@ -85,8 +87,8 @@ async def guides(b, url):
             await pg.wait_for_timeout(70)
         bad.append(f"chỉ {name}: không xong")
     await follow("bản đồ", "!!document.querySelector('.play')")
-    acts = await pg.evaluate("Object.keys(Acts)"); half = [a for a in sys.argv if a in ("1", "2")]
-    for a in acts[:8] if half == ["1"] else acts[8:] if half == ["2"] else acts:
+    acts = part_of(await pg.evaluate("Object.keys(Acts)"))
+    for a in acts:
         await pg.evaluate(f"App.play('{a}')"); await follow(a, f"!!App.state.told['{a}'] && !App.cur.teaching")
         if await finish(pg, "sau khi chỉ " + a) is None: return
     await pg.evaluate("void Sky.play(App)"); await follow("nhảy mây", "!!App.state.told.sky")

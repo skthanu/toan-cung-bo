@@ -3,12 +3,18 @@
   const { h, pic, wait, int, pick, range, shuffle, tap } = root.Core;
   const { talk, fx } = root.Sound;
   const { calf } = root.Bo;
-  const { num, near } = root.ActKit;
+  const { num, near, sum, value } = root.ActKit;
   const COLS = [18, 50, 82], ROW = 42, PERCH = 82;
   const PASS = { 4: "sun", 9: "rainbow", 14: "butterfly", 19: "moon", 24: "planet", 29: "rocket", 34: "f-whale", 39: "f-unicorn", 44: "f-dragon" };
 
   // Mười mây đầu là đếm 1 đến 10; sau đó trộn các kiểu, phép tính chỉ hỏi khi bé đã học tới.
   function ask(at, st) {
+    if (st.track) { // cấp lớp 1: tính ngay từ mây đầu tiên
+      const max = Math.min(10, 5 + (at >> 1));
+      if (at > 5 && Math.random() < .3) { const t = int(5, 10), a = int(1, t - 1); return { n: t - a, board: [num(a), h("i", {}, "+"), num("?"), h("i", {}, "="), num(t)], say: [`fill-${a}-${t}`], hi: 10 }; }
+      const s = sum({ op: at < 3 ? "+" : "+-", max, teen: at > 11, mix: true, carry: at > 17 });
+      return { n: value(s), board: [num(s[0]), h("i", {}, s[1]), num(s[2])], say: [`${s[1] === "+" ? "addq" : "subq"}-${s[0]}-${s[2]}`], hi: s[0] > 10 || value(s) > 10 ? 20 : 10 };
+    }
     if (at < 10) return { n: at + 1, board: at ? [...range(Math.max(1, at - 1), at).map(num), num("?")] : [num("?")], say: at < 3 ? ["skynext"] : [], hi: 10 };
     const learned = Object.keys(st.stations).length, kinds = ["next", "stars"];
     if (learned >= 19 || (st.skill.add && st.skill.add.lv > 0)) kinds.push("add", "add");
@@ -52,7 +58,7 @@
       if (!await over || !c.alive) break;
       at++; score.textContent = at; fx("hop");
       bo.style.left = right.style.left; bo.style.top = ROW + "%"; bo.classList.add("up");
-      if (at <= 10 || !q.say.length) talk("n" + q.n);
+      if ((!st.track && at <= 10) || !q.say.length) talk("n" + q.n);
       await wait(430);
       fx("right"); bo.classList.remove("up");
       c.root.style.setProperty("--h", Math.min(1, at / 40)); c.root.dataset.sky = at < 10 ? 0 : at < 20 ? 1 : at < 30 ? 2 : 3;

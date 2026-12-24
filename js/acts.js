@@ -17,6 +17,9 @@
     const rest = range(lo, hi).filter(x => x !== n).map(x => [x, Math.abs(x - n) + Math.random() * 1.8]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
     return shuffle([n, ...rest.slice(0, k - 1)]);
   }
+  const shakeIt = e => { e.classList.remove("shake"); void e.offsetWidth; e.classList.add("shake"); setTimeout(() => e.classList.remove("shake"), 500); };
+  // "Tám lớn hơn năm": đến 10 có câu đọc liền, ngoài ra ghép từng tiếng
+  const relate = (x, y) => x && y && x <= 10 && y <= 10 ? [x > y ? `big-${x}-${y}` : x < y ? `small-${x}-${y}` : "same" + x] : ["n" + x, x > y ? "gt" : x < y ? "lt" : "eq", "n" + y];
   const oops = () => pick(["no1", "no2"]);
 
   // Các ô trả lời ở chân màn hình. wrong(): việc giúp bé sau khi chọn sai, thường là cùng đếm lại.
@@ -268,33 +271,33 @@
     : `<svg viewBox="0 0 100 100"><g ${v === "<" ? 'transform="matrix(-1 0 0 1 100 0)"' : ""}><path d="M12 14L84 50 12 86" fill="none" stroke="#0d6b49" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 14L84 50 12 86" fill="none" stroke="#35c98d" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 27l4 11 7-6 4 11 7-6 4 10 7-6M18 73l4-11 7 6 4-11 7 6 4-10 7 6" fill="#fff"/><circle cx="58" cy="24" r="9" fill="#fff"/><circle cx="56" cy="24" r="4.5" fill="#24135c"/></g></svg>` });
   A.sign = {
     name: "Cá sấu ăn số", pic: "croc", tip: "Lấy hai bàn tay làm miệng cá sấu, há về phía đĩa nhiều bánh hơn.",
-    lv: [{ max: 5 }, { max: 10 }, { max: 10, same: true }],
-    make: p => { const a = int(1, p.max); let b = int(1, p.max); while (a === b) b = int(1, p.max); if (p.same && Math.random() < .3) b = a; return { a, b, same: p.same, key: a + "/" + b }; },
+    lv: [{ max: 5 }, { max: 10 }, { max: 10, same: true }, { max: 20, same: true }],
+    make: p => { const a = int(p.max > 10 ? 5 : 1, p.max); let b = p.max > 10 ? Math.max(0, Math.min(20, a + int(-4, 4))) : int(1, p.max); while (a === b) b = int(1, p.max); if (p.same && Math.random() < .3) b = a; return { a, b, same: p.same, key: a + "/" + b }; },
     async play(c, q) {
-      const ans = q.a > q.b ? ">" : q.a < q.b ? "<" : "=", gap = h("span.gap", {}, "?"), row = h("div.versus", {}, h("div", {}, num(q.a), dots(q.a)), gap, h("div", {}, num(q.b), dots(q.b)));
+      const ans = q.a > q.b ? ">" : q.a < q.b ? "<" : "=", gap = h("span.gap", {}, "?"), big = Math.max(q.a, q.b) > 10, row = h("div.versus", {}, h("div", {}, num(q.a), !big && dots(q.a)), gap, h("div", {}, num(q.b), !big && dots(q.b)));
       c.stage.append(row);
       const over = choose(c, q.same ? [">", "=", "<"] : [">", "<"], ans, { show: croc, cls: ".sig" });
       await c.teach("sign", () => [{ vi: "sign", el: row }, { vi: "g-pick", el: c.foot }]);
       c.ask("sign2");
       const ok = await over; gap.replaceChildren(croc(ans)); gap.classList.add("got");
-      return { ok, say: [q.a > q.b ? `big-${q.a}-${q.b}` : q.a < q.b ? `small-${q.a}-${q.b}` : "same" + q.a] };
+      return { ok, say: relate(q.a, q.b) };
     },
   };
 
   /* ---------- 7. Cầu số: thứ tự các số ---------- */
   A.bridge = {
     name: "Cầu số", pic: "boat", tip: "Vừa đi vừa đếm bước chân, thỉnh thoảng dừng lại hỏi số tiếp theo.",
-    lv: [{ max: 5 }, { max: 10 }, { max: 10, back: true }, { min: 8, max: 20 }],
-    make: p => { const s = int(p.min || 1, p.max - 4), hole = int(1, 4), back = !!p.back && Math.random() < .7; return { s, hole, back, max: p.max, key: s + "/" + hole + back }; },
+    lv: [{ max: 5 }, { max: 10 }, { max: 10, back: true }, { min: 8, max: 20 }, { min: 1, max: 20, by: 2, back: true }],
+    make: p => { const by = p.by || 1, s = int(p.min || 1, p.max - 4 * by), hole = int(by, 4), back = !!p.back && by === 1 && Math.random() < .7; return { s, hole, back, by, max: p.max, key: s + "/" + hole + back }; },
     async play(c, q) {
-      const list = range(q.s, q.s + 4), nums = q.back ? list.reverse() : list, n = nums[q.hole];
+      const by = q.by || 1, list = range(0, 4).map(i => q.s + i * by), nums = q.back ? list.reverse() : list, n = nums[q.hole];
       const planks = nums.map((v, i) => h("div.plank" + (i === q.hole ? ".hole" : ""), {}, i === q.hole ? h("b.num", {}, "?") : num(v))), deck = h("div.deck", {}, planks);
       c.stage.classList.add("river"); c.stage.append(deck);
       const w = walker(deck, planks, -1);
-      const over = choose(c, near(n, 3, Math.max(1, q.s - 2), q.s + 6), n, { wrong: async () => {
+      const over = choose(c, near(n, by > 1 ? 4 : 3, Math.max(1, q.s - 2), q.s + 4 * by + 2), n, { wrong: async () => {
         for (let i = 0; i < q.hole; i++) { planks[i].classList.add("look"); const heard = await talk("n" + nums[i]); planks[i].classList.remove("look"); if (!heard) return; } } });
       await c.teach("bridge", () => [{ vi: "bridge", el: planks[q.hole] }, { vi: "g-num", say: ["g-pick"], el: c.foot }]);
-      c.ask(q.back ? "bridgeback" : "bridge");
+      c.ask(by > 1 ? "by2" : q.back ? "bridgeback" : "bridge");
       const ok = await over;
       planks[q.hole].classList.remove("hole"); planks[q.hole].classList.add("got"); planks[q.hole].replaceChildren(num(n));
       return { ok, say: [], quiet: true, after: async () => { for (let i = 0; i < 5 && c.alive; i++) { await w.hop(i, 340); await talk("n" + nums[i]); } w.bo.replaceChildren(calf("happy")); } };
@@ -366,18 +369,24 @@
   /* ---------- 10. Đoàn tàu quy luật ---------- */
   A.pattern = {
     name: "Đoàn tàu", pic: "train", tip: "Xếp thìa, đũa, thìa, đũa rồi hỏi bé cái tiếp theo là gì.",
-    lv: [{ of: ["AB"] }, { of: ["AB", "AAB"] }, { of: ["AAB", "ABB", "ABC"] }],
-    make: p => { const u = pick(p.of), ids = shuffle(["apple", "banana", "berry", "duck", "fish", "cat", "flower", "star", "car", "balloon"]).slice(0, 3); return { u, ids, key: u + ids[0] }; },
+    lv: [{ of: ["AB"] }, { of: ["AB", "AAB"] }, { of: ["AAB", "ABB", "ABC"] }, { of: ["AB", "ABC", "AAB"], mid: true }, { of: ["ABAC", "AABB", "ABCB", "ABC"], mid: true }],
+    make: p => {
+      const u = pick(p.of), look = p.mid ? pick(["pic", "form", "color"]) : "pic", n = u.length > 3 ? 7 : 6;
+      const forms = shuffle(["circle", "square", "triangle", "star", "heart", "oval", "diamond"]), dye = shuffle(COLORS);
+      const ids = look === "pic" ? shuffle(["apple", "banana", "berry", "duck", "fish", "cat", "flower", "star", "car", "balloon"]).slice(0, 3) : [0, 1, 2].map(i => `s:${look === "form" ? forms[i] : forms[0]}:${dye[i]}`);
+      return { u, ids, n, hole: p.mid ? int(2, n - 1) : n - 1, key: u + ids[0] };
+    },
     async play(c, q) {
-      const seq = range(0, 5).map(i => q.ids["ABC".indexOf(q.u[i % q.u.length])]), last = seq[5];
-      const cars = seq.map((id, i) => h("div.wagon" + (i === 5 ? ".hole" : ""), {}, i === 5 ? h("b.num", {}, "?") : pic(id))), train = h("div.train", {}, h("div.loco", {}, pic("train")), cars);
+      const n = q.n || 6, hole = q.hole == null ? n - 1 : q.hole, seq = range(0, n - 1).map(i => q.ids["ABC".indexOf(q.u[i % q.u.length])]), last = seq[hole];
+      const draw = id => id.startsWith("s:") ? shape(id.split(":")[1], id.split(":")[2]) : pic(id), line = hole === n - 1 ? "train" : "hole";
+      const cars = seq.map((id, i) => h("div.wagon" + (i === hole ? ".hole" : ""), {}, i === hole ? h("b.num", {}, "?") : draw(id))), train = h("div.train", {}, h("div.loco", {}, pic("train")), cars);
       c.stage.append(h("div.rail", {}, train));
       const opts = shuffle(q.ids.slice(0, 3));
-      const over = choose(c, opts, last, { show: id => pic(id), cls: ".sh", wrong: async () => { for (const w of cars.slice(0, 5)) { w.classList.add("look"); fx("tap"); await wait(330); w.classList.remove("look"); } } });
-      await c.teach("pattern", () => [{ vi: "train", el: train }, { vi: "g-pick", el: c.foot }]);
-      c.ask("train");
+      const over = choose(c, opts, last, { show: draw, cls: ".sh", wrong: async () => { for (const w of cars) { w.classList.add("look"); fx("tap"); await wait(330); w.classList.remove("look"); } } });
+      await c.teach("pattern", () => [{ vi: line, el: train }, { vi: "g-pick", el: c.foot }]);
+      c.ask(line);
       const ok = await over;
-      cars[5].classList.remove("hole"); cars[5].replaceChildren(pic(last));
+      cars[hole].classList.remove("hole"); cars[hole].replaceChildren(draw(last));
       return { ok, quiet: true, say: ["trainok"], after: async () => { await wait(500); fx("chug"); train.classList.add("leave"); await wait(1300); } };
     },
   };
@@ -385,17 +394,17 @@
   /* ---------- 11. To, bé, dài, ngắn ---------- */
   A.size = {
     name: "To và bé", pic: "f-elephant", tip: "Cho bé xếp giày cả nhà từ bé đến to.",
-    lv: [{ of: ["big", "small"], n: 3 }, { of: ["big", "small", "long", "short"], n: 4 }, { of: ["up", "down", "long", "short"], n: 4 }, { of: ["up", "down"], n: 5 }],
+    lv: [{ of: ["big", "small"], n: 3 }, { of: ["big", "small", "long", "short"], n: 4 }, { of: ["up", "down", "long", "short"], n: 4 }, { of: ["up", "down"], n: 5 }, { of: ["tall", "low"], n: 5 }],
     make: p => { const m = pick(p.of); return { m, n: p.n, id: pick(["f-elephant", "cat", "f-turtle", "f-panda", "f-hedgehog", "f-pig"]), key: m }; },
     async play(c, q) {
-      const line = q.m === "long" || q.m === "short", order = q.m === "up" || q.m === "down";
-      const ranks = shuffle(range(1, q.n)), ask = { big: "biggest", small: "smallest", long: "longest", short: "shortest", up: "sizeup", down: "sizedown" }[q.m];
-      const seq = order ? (q.m === "up" ? range(1, q.n) : range(1, q.n).reverse()) : [/big|long/.test(q.m) ? q.n : 1];
+      const line = q.m === "long" || q.m === "short", tree = q.m === "tall" || q.m === "low", order = q.m === "up" || q.m === "down";
+      const ranks = shuffle(range(1, q.n)), ask = { big: "biggest", small: "smallest", long: "longest", short: "shortest", up: "sizeup", down: "sizedown", tall: "tallest", low: "lowest" }[q.m];
+      const seq = order ? (q.m === "up" ? range(1, q.n) : range(1, q.n).reverse()) : [/big|long|tall/.test(q.m) ? q.n : 1];
       let at = 0, first = true, finish;
       const over = new Promise(r => { finish = r; });
       const els = ranks.map((r, i) => {
         const k = .34 + .66 * (r - 1) / (q.n - 1);
-        const e = line ? h(`button.stick.k${i}`, { "aria-label": "bút chì", "data-v": r, style: { "--k": k } }, h("i"), h("i"), h("i")) : h("button.beast", { "aria-label": "con vật", "data-v": r, style: { "--k": k } }, pic(q.id));
+        const e = line ? h(`button.stick.k${i}`, { "aria-label": "bút chì", "data-v": r, style: { "--k": k } }, h("i"), h("i"), h("i")) : tree ? h("button.stalk", { "aria-label": "cái cây", "data-v": r, style: { "--k": .42 + .58 * (r - 1) / (q.n - 1) } }, pic("sunflower"), h("i")) : h("button.beast", { "aria-label": "con vật", "data-v": r, style: { "--k": k } }, pic(q.id));
         return tap(e, async () => {
           if (at >= seq.length || e.dataset.n) return;
           if (r !== seq[at]) { first = false; fx("wrong"); e.classList.add("shake"); setTimeout(() => e.classList.remove("shake"), 500); if (await talk(oops()) && at < seq.length) talk(ask); return; }
@@ -403,9 +412,9 @@
           if (at >= seq.length) finish(); else talk("n" + at);
         });
       });
-      const box = h(line ? "div.sticks" : "div.beasts", {}, els);
-      c.stage.append(box); if (!line) fit(box, q.n, { max: 260, gap: 12 });
-      c.foot.className = "foot tracks"; c.foot.replaceChildren(h("div.scale", {}, ...(/big|long|up/.test(q.m) ? ["s", "l"] : ["l", "s"]).map((x, i) => h(`i.bar-${x}${i || order ? ".hot" : ""}`))));
+      const box = h(line ? "div.sticks" : tree ? "div.stalks" : "div.beasts", {}, els);
+      c.stage.append(box); if (!line && !tree) fit(box, q.n, { max: 260, gap: 12 });
+      c.foot.className = "foot tracks"; c.foot.replaceChildren(h("div.scale", {}, ...(/big|long|up|tall/.test(q.m) ? ["s", "l"] : ["l", "s"]).map((x, i) => h(`i.bar-${x}${i || order ? ".hot" : ""}`))));
       const one = () => els[ranks.indexOf(seq[at])];
       await c.teach("size", () => [{ vi: ask, el: one, act: () => one().click() }]);
       c.answer = seq;
@@ -559,5 +568,5 @@
   };
 
   root.Acts = A;
-  root.ActKit = { num, dots, near, shape, equation, COLORS };
+  root.ActKit = { num, dots, near, shape, equation, COLORS, choose, croc, relate, shakeIt };
 })(window);

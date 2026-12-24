@@ -25,10 +25,12 @@
     let sure = false;
     app.screen(h("main.parents", {}, h("header.top", {}, app.backBtn(), h("h1", {}, "Góc bố mẹ")), h("div.sheet", {},
       h("section", {}, h("h2", {}, `Tiến bộ của ${me.name}`),
-        h("p", {}, `Đã qua ${Object.keys(st.stations).length} trên 30 chặng, được ${st.stars} ngôi sao, nuôi ${st.friends.length} bạn trong trại.`),
+        h("p", {}, `Cấp ${st.track ? "Vào lớp 1" : "Làm quen"}: đã qua ${Object.keys(app.passed).length} trên 30 chặng, được ${st.stars} ngôi sao, nuôi ${st.friends.length} bạn trong trại.`),
         weak ? h("p.tip", {}, h("b", {}, `Thử ở nhà (${weak.A.name.toLowerCase()}): `), weak.A.tip) : h("p", {}, "Bé chơi xong chặng đầu tiên thì kết quả sẽ hiện ở đây."),
         skills.map(x => h("div.skill", {}, h("span", {}, x.A.name), h("i.bar", {}, h("i", { style: { width: Math.round(x.s * 100) + "%" } })), h("em", {}, word(x)))),
         skills.length ? h("small", {}, "Tính theo 20 câu gần nhất của mỗi phần, chỉ kể lần chạm đầu tiên.") : null),
+      h("section", {}, h("h2", {}, "Cấp độ"), h("p", {}, "Mỗi cấp có 30 chặng và nhớ riêng bé đã đi tới đâu, đổi qua lại lúc nào cũng được."),
+        [["Vào lớp 1", "Cộng trừ trong 10, dạng 12 + 3, điền số, so sánh phép tính, tách số, xếp số đến 20, đo đoạn thẳng.", 1], ["Làm quen", "Đếm, viết số, nhận hình, thêm bớt bằng hình.", 0]].map(([name, note, v]) => h("label.row", {}, h("span", {}, h("b", {}, name), h("small", {}, note)), h("input", { type: "radio", name: "track", checked: st.track === v, onchange: () => { st.track = v; app.save(); redraw(); } })))),
       h("section", {}, h("h2", {}, "Giờ chơi"),
         h("div.week", { role: "img", "aria-label": "Số phút chơi 7 ngày qua: " + last.join(", ") }, last.map((m, i) => { const w = new Date(); w.setDate(w.getDate() - 6 + i); return h("div", {}, h("b", {}, m ? String(m) : ""), h("i", { style: { height: Math.round(m / top * 100) + "%" } }), h("span", {}, i === 6 ? "Nay" : names[w.getDay()])); })),
         h("div.row", {}, h("span", {}, h("b", {}, "Mỗi ngày chơi tối đa"), h("small", {}, `Hôm nay đã chơi ${min} phút.`)), h("select", { "aria-label": "Mỗi ngày chơi tối đa", onchange: e => { S.limit = +e.target.value; app.save(); redraw(); } }, [10, 15, 20, 30, 45, 0].map(m => h("option", { value: m, selected: S.limit === m }, m ? m + " phút" : "Không giới hạn")))),

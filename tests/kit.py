@@ -22,7 +22,7 @@ def serve():
 FAST = """(() => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => st(f, (ms || 0) / 12, ...a); window.SAID = [];
  HTMLMediaElement.prototype.play = function () { SAID.push(this.src.split('/').pop().replace('.mp3', '')); st(() => this.onended && this.onended(), 6); return Promise.resolve(); }; })();"""
 # Đã biết hết cách chơi
-TOLD = """(extra) => { App.save = () => {}; const told = { map: 1, sky: 1 }; for (const k in Acts) told[k] = 1; localStorage['toanbo-1'] = JSON.stringify({ ...Core.Store.fresh(), told, settings: { limit: 0, music: true, slow: false, open: false }, ...extra }); localStorage['toanbo-kids'] = JSON.stringify({ list: [{ id: 1, name: 'Bống', pic: 'cat' }], last: 1 }); }"""
+TOLD = """(extra) => { App.save = () => {}; const told = { map: 1, sky: 1, lenread: 1 }; for (const k in Acts) told[k] = 1; localStorage['toanbo-1'] = JSON.stringify({ ...Core.Store.fresh(), told, settings: { limit: 0, music: true, slow: false, open: false }, ...extra }); localStorage['toanbo-kids'] = JSON.stringify({ list: [{ id: 1, name: 'Bống', pic: 'cat' }], last: 1 }); }"""
 # Bé máy: trả lời câu đang hiện trên màn hình. wrong: cố ý sai một lần trước đã.
 BOT = """async (wrong) => { const c = App.cur; if (!c.stage || !c.stage.isConnected || !c.q) return; const S = c.stage, F = c.foot, q = c.q, nap = ms => new Promise(r => setTimeout(r, ms)), all = (e, s) => [...e.querySelectorAll(s)];
  const round = c.round, act = c.act; if (S.dataset.bot === String(round)) return; S.dataset.bot = round;
@@ -33,6 +33,14 @@ BOT = """async (wrong) => { const c = App.cur; if (!c.stage || !c.stage.isConnec
  if (act === 'pop' || act === 'shapes') { const items = all(S, '.items > button'); if (wrong) { items.find(e => e.dataset.v !== String(c.answer)).click(); await nap(200); } for (const e of items) if (e.dataset.v === String(c.answer)) { e.click(); await nap(30); } return; }
  if (act === 'compare') { const s = all(S, '.side'); if (wrong) { s[1 - c.answer].click(); await nap(900); } s[c.answer].click(); return; }
  if (act === 'size') { if (wrong) { all(S, 'button').find(e => +e.dataset.v !== c.answer[0]).click(); await nap(200); } for (const r of c.answer) { all(S, 'button').find(e => +e.dataset.v === r).click(); await nap(30); } return; }
+ if (act === 'match') { if (wrong) { all(S, '.goal').find(e => +e.dataset.v !== c.answer).click(); await nap(200); } while (same() && c.answer !== undefined) { S.querySelector(`.goal[data-v="${c.answer}"]`).click(); await nap(30); } return; }
+ if (act === 'minmax') { if (wrong) { all(S, '.ringed').find(e => +e.dataset.v !== c.answer).click(); await nap(200); } S.querySelector(`.ringed[data-v="${c.answer}"]`).click(); return; }
+ if (act === 'order') { if (wrong) { F.querySelector(`[data-v="${c.answer[1]}"]`).click(); await nap(200); } for (const v of c.answer) { F.querySelector(`[data-v="${v}"]`).click(); await nap(30); } return; }
+ if (act === 'measure' && !q.read) { const svg = S.querySelector('svg'), go = v => { const r = svg.getBoundingClientRect(), t = svg.querySelector(`.rn[data-v="${v}"]`).getBoundingClientRect(), o = { clientX: t.left + t.width / 2, clientY: r.top + r.height / 2, pointerId: 1, bubbles: true }; svg.dispatchEvent(new PointerEvent('pointerdown', o)); svg.dispatchEvent(new PointerEvent('pointerup', o)); }; if (wrong) { go(q.n === 12 ? 1 : q.n + 1); F.querySelector('.done').click(); await nap(400); } go(q.n); F.querySelector('.done').click(); return; }
+ if (F.classList.contains('pad')) { // bàn phím số: gõ lần lượt từng ô
+  const press = k => all(F, '.key').find(e => e.dataset.k === k).click(), enter = () => { const e = F.querySelector('.enter'); if (e) e.click(); };
+  if (wrong) { const n = c.answer; if (typeof n === 'string') press(n === '+' ? '–' : '+'); else { press(n === 3 ? '4' : '3'); enter(); } await nap(300); }
+  while (same() && c.slot !== undefined) { const s = c.slot; if (typeof c.answer === 'string') press(c.answer); else { for (const d of String(c.answer)) press(d); enter(); } await nap(20); if (c.slot === s) await nap(150); } return; }
  if (act === 'jump') { if (wrong) { all(S, '.stone').find(e => +e.dataset.v !== c.answer && +e.dataset.v !== q.s).click(); await nap(2500); } S.querySelector(`[data-v="${c.answer}"]`).click(); return; }
  const n = act === 'build' ? 4 : 1; for (let i = 0; i < n && same(); i++) { let t; const t1 = Date.now(); while (same() && !(t = all(F, '.tile:not(:disabled)').find(e => e.dataset.v === String(c.answer) && !e.dataset.used)) && Date.now() - t1 < 4000) await nap(20); if (!t) return;
   if (wrong && !i) { all(F, '.tile').find(e => e !== t).click(); await nap(400); } t.dataset.used = 1; t.click(); await nap(60); } }"""

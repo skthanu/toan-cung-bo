@@ -3,12 +3,14 @@
   const { h, pic, wait, int, pick, range, shuffle, fit, Store } = root.Core;
   const { talk, fx, stop, unlock } = root.Sound;
   const { calf, icon } = root.Bo;
-  const { Acts, STATIONS, LANDS } = root;
+  const { Acts, LANDS } = root;
+  // Hai cấp, mỗi cấp 30 chặng và tiến độ riêng: 0 là "Làm quen", 1 là "Vào lớp 1"
+  const plan = () => state.track ? root.STATIONS1 : root.STATIONS, passed = () => state.track ? state.stations1 : state.stations;
   const box = document.getElementById("app");
   let kid = Store.kids.list.find(k => k.id === Store.kids.last) || Store.kids.list[0], state = Store.load(kid.id), cur = null, back = null, started = false;
 
   const app = {
-    get state() { return state; }, get kid() { return kid; }, get cur() { return cur; },
+    get state() { return state; }, get kid() { return kid; }, get cur() { return cur; }, get passed() { return passed(); },
     save() { Store.save(kid.id, state); },
     settings() { root.Sound.setMusic(state.settings.music); root.Sound.setSlow(state.settings.slow); },
     music: on => root.Sound.music(on),
@@ -45,8 +47,8 @@
   };
 
   /* ---------- Bản đồ ---------- */
-  const nextStation = () => { const i = STATIONS.findIndex((_, k) => !(k in state.stations)); return i; };
-  const open = i => state.settings.open || i in state.stations || i === nextStation();
+  const nextStation = () => { return plan().findIndex((_, k) => !(k in passed())); };
+  const open = i => state.settings.open || i in passed() || i === nextStation();
   const starTray = (n = state.stars % 10) => h("span.startray", { "aria-hidden": "true" }, range(1, 10).map(i => h("i" + (i <= n ? ".on" : ""))));
   app.starTray = starTray;
 
@@ -59,8 +61,8 @@
     const pts = range(0, 29).map(pos), d = pts.map((p, i) => { if (!i) return `M${p.x} ${p.y}`; const o = pts[i - 1], m = (o.y + p.y) / 2; return `C${o.x} ${m} ${p.x} ${m} ${p.x} ${p.y}`; }).join("");
     const road = h("div.road", { html: `<svg width="${W}" height="${H}"><path d="${d}" class="r1"/><path d="${d}" class="r2"/></svg>` });
     const stones = pts.map((p, i) => {
-      const got = state.stations[i], ok = open(i);
-      return h("button.stop" + (i in state.stations ? ".passed" : "") + (i === at ? ".now" : "") + (ok ? "" : ".shut"), { "aria-label": `Chặng ${i + 1}` + (ok ? "" : ", chưa tới"), style: { left: p.x + "px", top: p.y + "px" }, onclick: () => {
+      const got = passed()[i], ok = open(i);
+      return h("button.stop" + (i in passed() ? ".passed" : "") + (i === at ? ".now" : "") + (ok ? "" : ".shut"), { "aria-label": `Chặng ${i + 1}` + (ok ? "" : ", chưa tới"), style: { left: p.x + "px", top: p.y + "px" }, onclick: () => {
         if (!ok) { fx("wrong"); talk("locked"); sc.scrollTo({ top: pts[here].y - innerHeight * .45, behavior: "smooth" }); return; }
         fx("tap"); app.station(i);
       } }, h("b.num", {}, String(i + 1)), got ? h("span.got3", { "aria-hidden": "true" }, range(1, 3).map(s => h("i" + (s <= got ? ".on" : "")))) : null);
@@ -81,15 +83,15 @@
 
   /* ---------- Một lượt chơi gồm nhiều câu hỏi ---------- */
   // plan: [[kiểu, mức], …]. onEnd(số sao, số câu đúng ngay)
-  async function run(plan, tone, onEnd, onBack) {
-    const stage = h("section.stage"), foot = h("footer.foot"), marks = plan.map(() => h("i")), rider = h("span.rider", {}, calf());
-    const ruler = h("div.ruler", { "aria-hidden": "true", style: { "--n": plan.length } }, marks, rider);
+  async function run(list, tone, onEnd, onBack) {
+    const stage = h("section.stage"), foot = h("footer.foot"), marks = list.map(() => h("i")), rider = h("span.rider", {}, calf());
+    const ruler = h("div.ruler", { "aria-hidden": "true", style: { "--n": list.length } }, marks, rider);
     const c = app.screen(h("main.play." + tone, {}, h("header.top", {}, app.backBtn(), ruler, app.hearBtn(), app.helpBtn()), stage, foot), onBack);
     app.music(false);
     Object.assign(c, { stage, foot });
     const used = new Set(); let good = 0;
-    for (let i = 0; i < plan.length; i++) {
-      const [act, p] = plan[i], A = Acts[act];
+    for (let i = 0; i < list.length; i++) {
+      const [act, p] = list[i], A = Acts[act];
       let q; for (let t = 0; t < 12; t++) { q = A.make(p); if (!used.has(act + q.key)) break; }
       used.add(act + q.key);
       stage.className = "stage a-" + act; stage.replaceChildren(); foot.className = "foot"; foot.replaceChildren(); foot.style.cssText = "";
@@ -109,27 +111,30 @@
       await wait(420);
       if (!c.alive) return;
     }
-    const miss = plan.length - good;
-    onEnd(miss <= 1 ? 3 : good >= plan.length / 2 ? 2 : 1, good);
+    const miss = list.length - good;
+    onEnd(miss <= 1 ? 3 : good >= list.length / 2 ? 2 : 1, good);
   }
 
   // Câu ôn: ưu tiên kiểu bài bé hay sai trong những chặng đã qua.
   function reviewItem(before) {
-    const past = STATIONS.slice(0, before).flat();
+    const past = plan().slice(0, before).flat();
     const weight = ([a]) => { const s = Store.score(state, a); return (s == null ? .7 : s) + Math.random() * .5; };
     return past.map(x => [x, weight(x)]).sort((a, b) => a[1] - b[1])[0][0];
   }
   app.station = i => {
-    const spec = STATIONS[i], n = i < 3 ? 6 : 5, plan = range(0, n - 1).map(k => spec[Math.floor(k * spec.length / n)]);
-    if (i >= 3) plan.push(reviewItem(i));
-    run(plan, "l" + (Math.floor(i / 6) + 1), stars => {
-      state.stations[i] = Math.max(state.stations[i] || 0, stars);
-      app.result({ stars, again: () => app.station(i), next: i + 1 < STATIONS.length ? () => app.station(i + 1) : app.map });
+    const spec = plan()[i], n = state.track ? Math.max(i < 3 ? 5 : 4, spec.length) : i < 3 ? 6 : 5, // cấp lớp 1 mỗi câu có nhiều ô phải điền nên ít câu hơn
+      list = range(0, n - 1).map(k => spec[Math.floor(k * spec.length / n)]);
+    if (i >= 3) list.push(reviewItem(i));
+    run(list, "l" + (Math.floor(i / 6) + 1), stars => {
+      passed()[i] = Math.max(passed()[i] || 0, stars);
+      app.result({ stars, again: () => app.station(i), next: i + 1 < plan().length ? () => app.station(i + 1) : app.map });
     }, app.map);
   };
-  app.review = () => run(range(1, 6).map(() => reviewItem(STATIONS.length)), "l" + int(1, 5), stars => app.result({ stars, again: app.review, next: null }), app.map);
+  app.review = () => run(range(1, 6).map(() => reviewItem(plan().length)), "l" + int(1, 5), stars => app.result({ stars, again: app.review, next: null }), app.map);
+  // Cấp lớp 1: các trò cũ vào thẳng mức khó nhất
+  const easy = act => state.track && !root.NEW_ACTS.includes(act) ? Acts[act].lv.length - 1 : 0;
   app.play = act => {
-    const lv = Acts[act].lv, k = state.skill[act] = state.skill[act] || { lv: 0, last: [] }, at = Math.min(k.lv, lv.length - 1);
+    const lv = Acts[act].lv, k = state.skill[act] = state.skill[act] || { lv: easy(act), last: [] }, at = Math.min(k.lv, lv.length - 1);
     run(range(1, 5).map(() => [act, lv[at]]), "l" + (Object.keys(Acts).indexOf(act) % 5 + 1), stars => {
       k.lv = Math.max(0, Math.min(lv.length - 1, at + (stars === 3 ? 1 : stars === 1 ? -1 : 0)));
       app.result({ stars, again: () => app.play(act), next: null, home: app.games });
@@ -203,7 +208,7 @@
     const card = (id, name, icn, lv, max, go) => h("button.card.g-" + id, { onclick: () => { fx("star"); go(); } }, h("span.face", {}, icn), h("b", {}, name), max ? h("span.lv", { "aria-label": `Mức ${lv + 1} trên ${max}` }, range(0, max - 1).map(i => h("i" + (i <= lv ? ".on" : "")))) : null);
     const c = app.screen(h("main.games", {}, h("header.top", {}, app.backBtn(), h("h1", {}, "Trò chơi"), app.hearBtn()), h("div.cards", {},
       card("sky", "Nhảy mây", calf(), 0, 0, () => root.Sky.play(app)),
-      Object.entries(Acts).map(([id, A]) => card(id, A.name, A.icon ? A.icon() : pic(A.pic), Math.min((state.skill[id] || { lv: 0 }).lv, A.lv.length - 1), A.lv.length, () => app.play(id))))), app.map);
+      (state.track ? [...root.NEW_ACTS, ...root.OLD_ACTS] : Object.keys(Acts).filter(k => !root.NEW_ACTS.includes(k))).map(id => [id, Acts[id]]).map(([id, A]) => card(id, A.name, A.icon ? A.icon() : pic(A.pic), Math.min((state.skill[id] || { lv: easy(id) }).lv, A.lv.length - 1), A.lv.length, () => app.play(id))))), app.map);
     app.music(true); c.ask("games");
   };
 
