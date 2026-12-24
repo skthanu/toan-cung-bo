@@ -4,18 +4,23 @@
   const { talk, fx, stop, unlock } = root.Sound;
   const { calf, icon } = root.Bo;
   const { Acts, LANDS } = root;
-  // Hai cấp, mỗi cấp 30 chặng và tiến độ riêng: 0 là "Làm quen", 1 là "Vào lớp 1"
+  // Hai cấp, mỗi cấp 30 chặng và tiến độ riêng: state.track là 0 với bé 3–4 tuổi, 1 với bé 5–6 tuổi
   const plan = () => state.track ? root.STATIONS1 : root.STATIONS, passed = () => state.track ? state.stations1 : state.stations;
   const box = document.getElementById("app");
-  let kid = Store.kids.list.find(k => k.id === Store.kids.last) || Store.kids.list[0], state = Store.load(kid.id), cur = null, back = null, started = false;
+  let kid = Store.kids.list.find(k => k.id === Store.kids.last) || Store.kids.list[0], state, cur = null, back = null, started = false;
+
+  const load = () => { state = Store.load(kid.id); state.track = kid.age === 3 ? 0 : 1; };
+  load();
 
   const app = {
     get state() { return state; }, get kid() { return kid; }, get cur() { return cur; }, get passed() { return passed(); },
     save() { Store.save(kid.id, state); },
     settings() { root.Sound.setMusic(state.settings.music); root.Sound.setSlow(state.settings.slow); },
     music: on => root.Sound.music(on),
-    wipe(id) { kid = Store.kids.list.find(k => k.id === id); Store.kids.last = id; Store.saveKids(); state = Store.load(id); app.settings(); },
-    use(id) { app.save(); kid = Store.kids.list.find(k => k.id === id) || Store.kids.list[0]; Store.kids.last = kid.id; Store.saveKids(); state = Store.load(kid.id); app.settings(); },
+    wipe(id) { kid = Store.kids.list.find(k => k.id === id); Store.kids.last = id; Store.saveKids(); load(); app.settings(); },
+    // Gán tuổi cho một bé; tiến độ của cả hai bộ bài đều giữ nguyên
+    setAge(k, age) { k.age = age; Store.saveKids(); if (k === kid) { state.track = age === 3 ? 0 : 1; app.save(); } },
+    use(id) { app.save(); kid = Store.kids.list.find(k => k.id === id) || Store.kids.list[0]; Store.kids.last = kid.id; Store.saveKids(); load(); app.settings(); },
   };
 
   // Đổi màn. Trả về c, "cuộc chơi" hiện tại; c.alive thành false khi bé rời màn này.
@@ -46,6 +51,11 @@
       many ? h("div.who", {}, Store.kids.list.map(k => h("button.kid", { "aria-label": k.name, onclick: () => go(k.id) }, pic(k.pic), h("b", {}, k.name)))) : h("button.go.big", { "aria-label": "Vào chơi", onclick: () => go() }, icon("next"))), app.welcome);
   };
 
+  // Bé chưa có tuổi thì hỏi bố mẹ một lần, trước khi vào bản đồ
+  app.askAge = hello => app.screen(h("main.askage", {}, h("h1", {}, `${kid.name} mấy tuổi?`), h("p", {}, "Bố mẹ chọn giúp bé, để Bô đưa bài vừa sức."),
+    h("div.ages", {}, root.AGES.map(a => h("button.age", { onclick: () => { fx("star"); app.setAge(kid, a.age); app.map(hello); } }, pic(a.pic), h("b", {}, a.name), h("span", {}, a.note)))),
+    h("small", {}, "Đổi lại lúc nào cũng được trong góc Bố mẹ.")), app.welcome);
+
   /* ---------- Bản đồ ---------- */
   const nextStation = () => { return plan().findIndex((_, k) => !(k in passed())); };
   const open = i => state.settings.open || i in passed() || i === nextStation();
@@ -53,6 +63,7 @@
   app.starTray = starTray;
 
   app.map = async hello => {
+    if (!kid.age) return app.askAge(hello);
     if (Store.tired(state)) return app.sleep();
     const W = innerWidth, u = Math.max(104, Math.min(150, Math.min(W, innerHeight) * .27)), head = u * 1.25, H = (head + 6 * u) * 5 + u * 1.1, amp = Math.min(W * .27, 230), at = nextStation(), here = at < 0 ? 29 : at;
     const pos = i => ({ x: W / 2 + amp * Math.sin(i * 1.12 + .4), y: Math.floor(i / 6) * (head + 6 * u) + head + (i % 6 + .45) * u });

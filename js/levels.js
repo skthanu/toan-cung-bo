@@ -45,6 +45,11 @@
     [["add", { max: 10, bare: true }], ["jump", { k: 4, back: true }], ["sub", { max: 10 }], ["teens", { min: 11, max: 20 }]],
   ];
   // Cấp "Vào lớp 1", đi theo trình tự phiếu bài tập của bé: gộp và cộng, tách và trừ, so sánh và hai dấu, cộng đến 20, trừ đến 20.
+  // Tuổi của mỗi bé (lưu ở hồ sơ: age 3 hoặc 5) quyết định bé chơi bộ bài nào
+  root.AGES = [
+    { age: 3, name: "3–4 tuổi", pic: "chick", note: "Đếm, viết số, nhận hình, so nhiều ít, thêm bớt bằng hình." },
+    { age: 5, name: "5–6 tuổi", pic: "pencil", note: "Cộng trừ bằng số, tính dọc, so sánh phép tính, tách số, toán đố." },
+  ];
   root.STATIONS1 = [
     [["write", { max: 7 }], ["calc", { op: "+", max: 7 }]],
     [["bond", { max: 8, pics: true, all: true }], ["match", { op: "+", max: 8 }]],

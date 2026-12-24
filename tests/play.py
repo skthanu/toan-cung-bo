@@ -67,6 +67,12 @@ async def rest(b, url):
     a, b2 = [int(x) for x in (await pg.locator(".gate .eq .num").all_inner_texts())[:2]]
     for d in str(a * b2): await pg.click(f".keys button[aria-label='{d}']")
     await pg.wait_for_selector(".sheet"); await pg.click("text=Thêm bé")
+    # hai bé hai tuổi: gán tuổi từng bé, mỗi bé vào đúng bộ bài của mình
+    for name, age in (("Bé 2", "3"), ("Bống", "5")): await pg.select_option(f"select[aria-label='Tuổi của {name}']", age)
+    if await pg.evaluate("App.state.track") != 0: bad.append("tuổi: bé 3–4 tuổi không vào bài cũ")
+    await pg.locator(".person:has(input[value='Bống']) >> text=Chọn").last.click()
+    if await pg.evaluate("App.state.track + '/' + Object.keys(App.passed).length") != f"1/{24 if TRACK else 0}": bad.append("tuổi: bé 5–6 tuổi sai bài hoặc mất tiến độ")
+    await pg.locator(".person:has(input[value='Bé 2']) >> text=Chọn").last.click()
     if await pg.evaluate("App.state.stars + App.kid.id") != 2: bad.append("bố mẹ: bé mới không trống")
     await pg.click(".warn"); await pg.click(".warn")
     if await pg.evaluate("App.kid.id + '/' + Core.Store.kids.list.length + '/' + App.state.friends.length") != "1/1/1": bad.append("bố mẹ: xóa bé sai")
@@ -75,6 +81,7 @@ async def rest(b, url):
 async def guides(b, url):
     """Lần đầu vào mỗi trò: chạm đúng chỗ bàn tay chỉ cho tới khi hết hướng dẫn, rồi chơi tiếp bình thường."""
     pg = await boot(b, url, SIZES["iphone"], told=False); pg.tag = "chỉ cách chơi"
+    await pg.click(".age:has-text('5–6 tuổi')")  # lần đầu mở app thì hỏi tuổi
     await pg.wait_for_selector(".coach"); await pg.wait_for_timeout(150)
     async def follow(name, stop):
         end = time.time() + 12

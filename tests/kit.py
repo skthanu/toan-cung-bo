@@ -22,7 +22,7 @@ def serve():
 FAST = """(() => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => st(f, (ms || 0) / 12, ...a); window.SAID = [];
  HTMLMediaElement.prototype.play = function () { SAID.push(this.src.split('/').pop().replace('.mp3', '')); st(() => this.onended && this.onended(), 6); return Promise.resolve(); }; })();"""
 # Đã biết hết cách chơi
-TOLD = """(extra) => { App.save = () => {}; const told = { map: 1, sky: 1, lenread: 1 }; for (const k in Acts) told[k] = 1; localStorage['toanbo-1'] = JSON.stringify({ ...Core.Store.fresh(), told, settings: { limit: 0, music: true, slow: false, open: false }, ...extra }); localStorage['toanbo-kids'] = JSON.stringify({ list: [{ id: 1, name: 'Bống', pic: 'cat' }], last: 1 }); }"""
+TOLD = """(extra) => { App.save = () => {}; const told = { map: 1, sky: 1, lenread: 1 }; for (const k in Acts) told[k] = 1; localStorage['toanbo-1'] = JSON.stringify({ ...Core.Store.fresh(), told, settings: { limit: 0, music: true, slow: false, open: false }, ...extra }); localStorage['toanbo-kids'] = JSON.stringify({ list: [{ id: 1, name: 'Bống', pic: 'cat', age: extra.track === 0 ? 3 : 5 }], last: 1 }); }"""
 # Bé máy: trả lời câu đang hiện trên màn hình. wrong: cố ý sai một lần trước đã.
 BOT = """async (wrong) => { const c = App.cur; if (!c.stage || !c.stage.isConnected || !c.q) return; const S = c.stage, F = c.foot, q = c.q, nap = ms => new Promise(r => setTimeout(r, ms)), all = (e, s) => [...e.querySelectorAll(s)];
  const round = c.round, act = c.act; if (S.dataset.bot === String(round)) return; S.dataset.bot = round;
